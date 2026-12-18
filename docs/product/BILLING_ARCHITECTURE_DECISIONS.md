@@ -6,7 +6,7 @@
 | Version | 1.0-draft |
 | Status | Proposed for Engineering, Security/Ops, and Product review |
 | Date | 2026-12-18 |
-| Related specification | [MA-BILL-002 Billing Remediation Specification](./BILLING_REMEDIATION_SPECIFICATION.md) |
+| Related specification | [MA-BILL-002 Billing Remediation Specification](./BILLING_REMEDIATION_SPECIFICATION.md) |\n| Source traceability | [MA-BILL-003 Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) |
 | Scope | Billing transaction safety, asynchronous delivery, payment callbacks, usage settlement, provider cost evidence |
 
 ## 1. Decision summary
@@ -26,7 +26,7 @@ No ADR is accepted until the required reviewers approve it and the implementatio
 
 ---
 
-## 2. ADR-BILL-001 — Workspace billing serialization
+## 2. Source baseline dependency\n\nThe current code/schema evidence and open implementation gaps are tracked in [MA-BILL-003](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md). The ADRs must be reconciled against its source inventory and revalidated at the pinned implementation commit before coding.\n\n## 12. ADR-BILL-001 — Workspace billing serialization
 
 ### Context
 
