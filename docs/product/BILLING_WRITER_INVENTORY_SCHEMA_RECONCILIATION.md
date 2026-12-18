@@ -290,6 +290,26 @@ No tests were run during this audit.
 | P1 | Integration test DB safety | Production-target rejection and disposable DB evidence |
 | P1 | Deployment baseline | Pin actual deployed API/worker SHA from Cloud Run metadata |
 
+
+### 10.7 Full migration-file scan for database-side writers and policies
+
+All 24 numbered SQL migration files currently present in `main` (001–024) were scanned for database-side mutation mechanisms and audited billing table references.
+
+Observed in the migration files:
+- No `CREATE FUNCTION`, `CREATE TRIGGER`, `CREATE POLICY`, `CREATE RULE`, `ENABLE ROW LEVEL SECURITY`, or `FORCE ROW LEVEL SECURITY` statements were found by the static scan.
+- The audited billing tables are defined/altered through table DDL, constraints, and indexes in the migration files; the referral reward write is implemented in application-issued SQL in the Go DB package.
+- This is evidence about the checked-in migration files only. It does not establish that staging has no manually created functions, triggers, policies, RLS settings, or objects introduced by out-of-band SQL.
+
+Migration inventory includes every numbered file from `001_initial_schema.sql` through `024_platform_advanced_infrastructure.sql`; the presence of these files does not prove they are applied in staging.
+
+### 10.8 CI migration validation evidence
+
+GitHub Actions run **50240293136** for candidate commit `a50590f051711339a9ec25c70a3783e62030d6cc` completed successfully on 2026-12-18. All seven jobs completed with success: `core-go`, `api-ts`, `migration-test`, `ops-web`, `console-web`, `worker-go`, and `web`.
+
+The CI workflow uses an ephemeral PostgreSQL 16 service. The migration-test job ran Goose `up`, `down`, then `up` again. The core-go job ran migrations and Go tests against its ephemeral PostgreSQL service. This is repository CI evidence only, not a staging migration ledger or live-schema comparison.
+
+Run: https://github.com/itswork-app/modulajar/actions/runs/50240293136
+
 ## 11. Staging evidence collection
 
 The read-only procedure for collecting deployed commit SHAs, Goose migration status, and live staging schema metadata is defined in [MA-BILL-006 — Staging Billing Evidence Collection Protocol](./BILLING_STAGING_EVIDENCE_COLLECTION.md). No connection string, credential, or production data should be shared.
