@@ -10,6 +10,7 @@
 | Technical decisions | [MA-ADR-BILL-001 — Billing Architecture Decision Records](./BILLING_ARCHITECTURE_DECISIONS.md) (proposed; review pending) |
 | Source traceability | [MA-BILL-003 — Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) (source inspection baseline; not test evidence) |
 | Readiness audit | [MA-BILL-004 — Billing Implementation Readiness Audit](./BILLING_IMPLEMENTATION_READINESS_AUDIT.md) (**NOT READY FOR IMPLEMENTATION**) |
+| Writer inventory | [MA-BILL-005 — Billing Writer Inventory and Schema Reconciliation](./BILLING_WRITER_INVENTORY_SCHEMA_RECONCILIATION.md) (staging schema not yet verified) |
 | Supersedes | None; identifies legacy contract conflicts requiring controlled updates |
 | Classification | Internal engineering specification |
 
