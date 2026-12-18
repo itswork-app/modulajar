@@ -1,0 +1,224 @@
+# Billing Writer Inventory and Schema Reconciliation
+
+| Field | Value |
+|---|---|
+| Document ID | MA-BILL-005 |
+| Version | 1.0-draft |
+| Status | **AUDIT BASELINE — STAGING SCHEMA NOT VERIFIED** |
+| Audit type | Read-only writer inventory and repository migration reconciliation |
+| Source baseline | `main`, source blob SHAs listed below |
+| Date | 2026-12-18 |
+| Related | MA-BILL-002, MA-BILL-003, MA-BILL-004 |
+
+## 1. Purpose and decision
+
+This document inventories the application paths that create or mutate billing-related state and reconciles those paths against the repository's migration chain.
+
+**Decision:** no billing implementation or migration should begin until the live staging schema and migration ledger are compared with this repository baseline and every writer in this inventory is accounted for.
+
+This is repository-source evidence only. It does not establish which commit is deployed, which migrations have run in staging/production, or whether any external provider configuration is active.
+
+## 2. Audit scope and evidence rules
+
+Reviewed:
+- API route and library files under `apps/api-ts/src/routes` and `apps/api-ts/src/lib` that reference wallet, receipt, payment event, voucher, subscription, pricing plan, or generation-job state.
+- Go worker persistence paths for job acquisition/completion/failure and referral reward credit.
+- Relevant migrations 001–006, 012, 019, 020, 022–024, plus migration inventory 001–024.
+
+Not reviewed as part of this focused pass:
+- Every unrelated route and every migration line-by-line.
+- Deployed application commit, live database schema, Goose migration ledger, database roles/permissions, provider dashboard, or runtime logs.
+- Test execution. Existing test source was inspected in MA-BILL-004, but no tests were run.
+
+Evidence labels:
+- **Confirmed writer:** inspected source executes an INSERT/UPDATE affecting the named state.
+- **Read path:** inspected source reads state but does not mutate it.
+- **Not evidenced:** no writer found in the inspected source set; not proof that no writer exists elsewhere or in an external service.
+
+## 3. Writer inventory
+
+### 3.1 Wallet ledger writers
+
+| Writer | File / operation | State effect | Transaction boundary | Finding |
+|---|---|---|---|---|
+| Shared credit helper | `apps/api-ts/src/lib/wallet.ts::credit` | Inserts positive credit; unique key `(workspace_id, reference_id, type)` | Uses caller-provided DB client; no transaction of its own | All credit callers must supply a transaction when atomic coupling is required |
+| Shared debit helper | `apps/api-ts/src/lib/wallet.ts::debit` | Sums balance then inserts debit | One SQL CTE, but no workspace serialization lock | Distinct concurrent references can race; see MA-BILL-004 F-001 |
+| Generate route | `apps/api-ts/src/routes/generate.ts` | Calls debit with `JOB:<jobId>` | Debit is separate from job insert | Debit-before-job gap; F-002 |
+| Bundle route | `apps/api-ts/src/routes/bundle.ts` | Calls debit with `BUNDLE:<bundleId>` | Debit is separate from bundle/package/multiple job inserts | **Additional P0:** partial bundle persistence can leave a full debit with incomplete work |
+| Voucher route | `apps/api-ts/src/routes/voucher.ts` | Calls credit after voucher redemption | Redemption transaction has already committed; receipt/credit are separate calls | **Additional P0:** voucher can become redeemed without corresponding credit |
+| Billing webhook routes | `apps/api-ts/src/routes/billing.ts` | Credit for legacy callback and Xendit callback | Legacy path has no encompassing transaction visible; Xendit path groups receipt/ledger/event in one transaction | Legacy and Xendit fulfillment semantics differ |
+| Go worker referral reward | `apps/core-go/db/db.go::MarkJobDone` | CTE inserts `ReferralReward` credit directly into `wallet_ledger` | Same SQL statement as job/referral update, but not the TypeScript wallet helper | Must be included in wallet concurrency, idempotency, and audit design |
+
+Read-only wallet routes include `apps/api-ts/src/routes/wallet.ts` and balance/report queries in workspace/platform routes.
+
+**Required invariant:** all credit and debit writers must share one serialization and idempotency contract. A TypeScript-only fix is insufficient while the Go worker can write directly to the ledger.
+
+### 3.2 Receipt writers
+
+| Writer | File / operation | State effect | Finding |
+|---|---|---|---|
+| Legacy top-up intent | `billing.ts` | Inserts pending receipt with credit amount; no Xendit invoice created in this route | Legacy/manual confirmation path remains distinct |
+| Xendit top-up intent | `billing.ts` | Calls Xendit invoice API, then inserts pending receipt | Provider invoice can exist if local receipt insert fails; invoice ID is returned but not persisted on receipt |
+| Subscription upgrade intent | `billing.ts` | Calls Xendit invoice API, then inserts receipt with `payment_method='xendit_upgrade'` and `amount=plan.base_credits` | IDR invoice amount and stored credit amount are different units; plan ID/version is not persisted |
+| Standard payment webhook | `billing.ts` | Updates receipt status | Not the same transaction model as Xendit route; must be separately migrated or retired |
+| Xendit webhook | `billing.ts` | Updates receipt to confirmed and later ledger ID | Receipt/ledger/event changes are in one DB transaction after inbox insert |
+| Voucher redemption | `voucher.ts` | Inserts already-confirmed receipt after voucher status commits | Failure between voucher commit and receipt insert is unrecoverable by the current flow |
+| Platform console | `platform.ts` | Reads receipts for dashboards and reports | Read path in inspected code; one report filters status='paid' while Xendit fulfillment writes 'confirmed' — status vocabulary is inconsistent |
+
+**Required invariant:** receipt is a durable immutable purchase intent before calling the provider; it stores both the exact payable amount/currency and the purchased entitlement/credit/grant target. Receipt status transitions are atomic with the corresponding business effect.
+
+### 3.3 Payment event writers
+
+| Writer | File / operation | State effect | Finding |
+|---|---|---|---|
+| Standard callback | `billing.ts` | Inserts event as processing; updates to processed/failed variants | Uses custom signature flow; no durable lease/recovery contract |
+| Xendit callback | `billing.ts` | Inserts event as processing; later updates processed/failed_no_receipt | Inbox insert precedes fulfillment transaction; crash window exists |
+| Other writers | Inspected API route/lib set | None identified | Reconfirm across all services before schema design |
+
+### 3.4 Generation job and billing coupling writers
+
+| Writer | File / operation | State effect | Finding |
+|---|---|---|---|
+| Single generate | `generate.ts` | Inserts one queued job after wallet debit | No shared transaction with debit |
+| Bundle generation | `bundle.ts` | Inserts bundle, package, then several jobs after debit | Multiple independently committed inserts; partial batch possible |
+| Go acquire | `apps/core-go/db/db.go::AcquireJob` | Claims queued job using `FOR UPDATE SKIP LOCKED`, sets running/locked_at, increments attempt_count | Atomic acquisition exists; no lease reclaim was found in inspected worker path |
+| Go complete | `MarkJobDone` | Validates current state, updates job, may insert referral reward | State validation read and update are not a single compare-and-set |
+| Go fail/retry | `MarkJobFailed` | Moves job to queued or failed, sets backoff and clears locked_at | Handler can subsequently mark package failed even when job was requeued |
+| Platform admin | `apps/api-ts/src/routes/platform.ts` | Administrative generation-job state update | Must be included in state transition authorization and fencing model |
+| Jobs/workspace/platform routes | Various | Status and reporting reads | Read paths are not authoritative billing writers |
+
+**Required invariant:** accepted work, usage reservation, and durable dispatch intent commit together. Worker state transitions must use expected-state and fencing-token conditions; abandoned leases must be recoverable without allowing stale workers to settle.
+
+### 3.5 Subscription and pricing writers
+
+| Writer | File / operation | State effect | Finding |
+|---|---|---|---|
+| Free plan upgrade | `billing.ts` | Directly updates `workspaces.plan_id` and `subscription_status` | No subscription period, immutable subscription record, or entitlement grant |
+| Paid upgrade fulfillment | `billing.ts` | Selects plan by `base_credits = receipt.amount`, then updates workspace | Plan identity inferred from credits; historical intent is not immutable |
+| Platform pricing management | `platform.ts` | Updates `pricing_plans.base_price_idr` and `base_credits` | Mutating price/credits can change the meaning of historical receipts if they are not snapshotted |
+| Other subscription writers | Inspected route/lib set | None identified beyond above | Reconfirm across services and admin scripts |
+
+**Required invariant:** payment intent references immutable plan ID/version and price snapshot. Subscription lifecycle and feature entitlements must not be represented by mutable wallet credit totals.
+
+### 3.6 Voucher writers
+
+- `voucherService.redeem` uses a transaction and `SELECT ... FOR UPDATE` to prevent concurrent redemption of the same code.
+- It commits the voucher status update before the route creates the receipt and ledger credit.
+- Voucher generation inserts codes in a loop; the inspected route does not wrap the batch in a single transaction.
+- Voucher expiry is checked in application code and status may remain `active` even when `expires_at` is in the past.
+
+**Required invariant:** voucher redemption, receipt creation, usage grant/ledger posting, and voucher state transition are one atomic business transaction, with expiry evaluated using database time.
+
+## 4. Migration-to-code reconciliation
+
+### 4.1 Core billing schema
+
+| Migration | Repository definition | Code dependency / mismatch |
+|---|---|---|
+| 001 | `wallet_ledger.reference`, `amount INT`; `receipts.amount INT`; initial `generation_jobs.idempotency_key` | Historical starting schema only |
+| 003 | Renames ledger `reference` to `reference_id`; adds metadata; checks positive amount and credit/debit type; unique workspace/reference/type | Matches current wallet helper's idempotency index expectation |
+| 004 | Renames job `idempotency_key` to `generation_id`; adds attempt_count, locked_at, next_run_at, last_error, metadata; status check; unique workspace/generation_id | Does not define lease expiry, heartbeat, fencing token, reservation link, or outbox |
+| 006 | Creates `payment_events` with globally unique `provider_event_id`, payload_hash, received_at, free-text status, metadata | No provider namespace, event lease, attempts, retry schedule, processed timestamp, or recoverable inbox contract |
+| 020 | Adds receipt payment_method and ledger_id; creates voucher_codes with credits/status/expires_at | Does not add expected IDR amount, currency, provider invoice ID, purchase type, plan reference/version, or immutable grant target |
+| 022 | Creates pricing_plans; adds workspaces.plan_id and subscription_status; seeds Personal/Institution plans | Pricing plan has mutable base price/credits and features JSON; no plan version or subscription period/history |
+| 024 | Creates platform_keys with key_value TEXT, platform config, outbound webhooks | Raw key storage requires separate security review; no conclusion about actual use or exposure |
+
+### 4.2 Migration ordering and version assumptions
+
+The repository tree on `main` contains migrations 001 through 024. The migration filenames and selected SQL files were inspected. This does not prove the live database applied all 24 migrations in order.
+
+Notable ordering:
+- The `pricing_plans` table is created late in migration 022, while billing routes query it.
+- The current job schema depends on the rename in migration 004.
+- The current receipt payment method/ledger ID fields depend on migration 020.
+- The current payment webhook depends on migration 006.
+
+Before implementation, collect:
+1. `goose status` output from the target staging DB.
+2. Actual database schema for all tables in this document.
+3. Exact deployed API and worker commit SHAs.
+4. Database role grants, triggers, and indexes affecting these tables.
+5. Any manual SQL or provider reconciliation scripts outside this repository migration chain.
+
+## 5. Cross-cutting contract gaps
+
+| Contract | Current repository evidence | Required target |
+|---|---|---|
+| Money vs usage units | `receipts.amount` reused for credits and IDR-related purchase logic | Explicit `amount_minor`, `currency`, and separate usage units |
+| Payment intent identity | Receipt has external_ref; provider invoice ID not persisted | Immutable purchase intent + provider invoice identity |
+| Event deduplication | Globally unique provider_event_id | Unique `(provider, provider_event_id)` |
+| Event recovery | Status text only | Inbox state machine, lease, attempts, retry time, terminal reason |
+| Wallet concurrency | SUM CTE + unique idempotency index | Workspace-scoped serialization for every writer |
+| Usage reservation | Debit before job insert | Reserve/authorize, commit job + outbox, settle/release |
+| Bundle atomicity | Debit then sequential independent inserts | One transaction for bundle, package, jobs, reservations, outbox |
+| Voucher atomicity | Voucher transaction commits before credit | One transaction across voucher, receipt, grant/ledger |
+| Worker recovery | locked_at and stuck counter | Lease expiry, heartbeat, fencing, recovery worker |
+| Subscription entitlement | Workspace plan pointer + credit inference | Immutable subscription and entitlement grant records |
+| Auditability | Metadata JSONB and platform logs | Append-only business event evidence with actor/correlation and state transitions |
+
+## 6. Required source-of-truth ownership
+
+| Domain | Authoritative owner | Must not be authoritative |
+|---|---|---|
+| Money received | Verified provider payment + immutable local payment intent | Browser redirect or client callback payload alone |
+| Payment event processing | Durable payment inbox and fulfillment transaction | HTTP 200 response alone |
+| Subscription state | Subscription lifecycle record | Receipt amount or wallet credit balance |
+| Feature access | Entitlement grants derived from subscription/policy | PAYG balance |
+| AI usage allowance | Usage grants/reservations/events | Mutable plan base_credits |
+| PAYG usage | Purchased usage grant + append-only usage accounting | Subscription-only feature flags |
+| Job execution | Generation job state with lease/fencing | Package status alone |
+| Wallet legacy balance | Append-only ledger, pending migration strategy | Cached balance without reconciliation |
+
+## 7. P0 remediation work packages
+
+| ID | Work package | Required closure evidence |
+|---|---|---|
+| P0-1A | Pin target branch/commit and deployed service SHAs | Signed-off source baseline |
+| P0-1B | Reconcile staging Goose ledger and schema | Schema diff for all tables/indexes/constraints |
+| P0-1C | Complete writer inventory across API, Go worker, admin jobs, scripts, and scheduled tasks | Owner-approved writer register |
+| P0-1D | Decide one transaction/serialization boundary for every wallet writer | PostgreSQL concurrency proof, including referral credit |
+| P0-1E | Define atomic bundle and single-generation acceptance | Rollback/fault-injection evidence |
+| P0-1F | Define atomic voucher redemption | Failure injection after each SQL operation |
+| P0-1G | Define payment intent/inbox schema and recovery | Xendit sandbox amount/currency, replay, crash-recovery evidence |
+| P0-1H | Define worker lease and fencing protocol | Stale worker cannot complete/release after lease loss |
+
+## 8. Open blockers
+
+- **OD-005-01:** Which exact commit is deployed to staging and production?
+- **OD-005-02:** What is the current staging Goose migration ledger and schema diff?
+- **OD-005-03:** Are there billing writers in scheduled jobs, scripts, SQL functions, triggers, or other services not in the inspected TypeScript/Go paths?
+- **OD-005-04:** Should the legacy standard callback and legacy top-up route be retired, or migrated to the same payment inbox contract?
+- **OD-005-05:** What is the canonical monetary representation (IDR minor unit) and credit/usage conversion policy?
+- **OD-005-06:** Should referral rewards remain in wallet ledger, and what is their relationship to subscription/PAYG grants?
+- **OD-005-07:** What is the approved bundle partial-failure/refund policy?
+- **OD-005-08:** What is the approved voucher expiry and redemption recovery policy?
+- **OD-005-09:** Is `platform_keys` actively used for provider secrets, and if so what protects the values?
+- **OD-005-10:** Are there external operators or manual admin procedures that mutate receipts, wallet ledger, subscriptions, or jobs?
+
+## 9. Source baseline — exact inspected blob SHAs
+
+| File | Blob SHA |
+|---|---|
+| `apps/api-ts/src/lib/wallet.ts` | `8d22b5e6b39b240bc857df3b3c9857d820bc0c5b` |
+| `apps/api-ts/src/lib/voucher.ts` | `5dec7d7f84badaa59ed1f973003658d0d9db511c` |
+| `apps/api-ts/src/routes/billing.ts` | `3391908011ee7725fbf67c63d4aa0a8a61e94c3c` |
+| `apps/api-ts/src/routes/bundle.ts` | `2218dd99e187eb1dbefdec4af833f5e30054bd92` |
+| `apps/api-ts/src/routes/generate.ts` | `41decee6ae91d2802cfd85ffd80d8bef669a0e5d` |
+| `apps/api-ts/src/routes/platform.ts` | `2b6626cb0b71c47f45c035b0c312cb8aa4937169` |
+| `apps/api-ts/src/routes/voucher.ts` | `5f7bd5e8628277d8febca4071bfebe02152ce1d3` |
+| `apps/api-ts/src/routes/wallet.ts` | `8ea2ebdbb3d351c9b38ec3b7f90317a9dc956320` |
+| `apps/core-go/db/db.go` | `60f8115a296f4350853c9318fc3dd997ef8b2337` |
+| `apps/core-go/worker/handler.go` | `ef116dec9c0ceb467b1b349114de27063449a401` |
+| `migrations/001_initial_schema.sql` | `f22ed427b2cde6cc15f663b058bb3163ee546538` |
+| `migrations/003_wallet_ledger_hardening.sql` | `b295e304b4b0679969b652b8ad16ac3895afcfea` |
+| `migrations/004_queue_hardening.sql` | `b4b500ff7da079ae0b2f36f6224cbdab0007df66` |
+| `migrations/006_payment_events.sql` | `83e7a26c6476b8ed2026b2ff29f87bca1df1efbc` |
+| `migrations/020_payment_rail_vouchers.sql` | `ae3ce90432b3655f9b47d08e5807e213ab82d63b` |
+| `migrations/022_platform_admin_infrastructure.sql` | `a8d70d58eeae74ea5bf8c874109cea0a39976df3` |
+| `migrations/024_platform_advanced_infrastructure.sql` | `b13b01c48f29b3bb99fd9b0b7546ab70ef4172a2` |
+
+## 10. Explicit non-authorization
+
+This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
+
+**Readiness remains NOT READY** until MA-BILL-004 gates and the P0 closures in this document are evidenced.
