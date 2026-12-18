@@ -6,7 +6,9 @@
 | Version | 1.0-draft |
 | Status | Engineering review required; not implementation authorization |
 | Owner | Product / Engineering |
-| Related specification | [MA-BILL-001 — Monetization & Entitlement Specification](https://github.com/itswork-app/modulajar/blob/docs/product-definition-requirements-baseline/docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md) (separate Draft PR #115; dependency not merged into `main`) |\n| Technical decisions | [MA-ADR-BILL-001 — Billing Architecture Decision Records](./BILLING_ARCHITECTURE_DECISIONS.md) (proposed; review pending) |\n| Source traceability | [MA-BILL-003 — Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) (source inspection baseline; not test evidence) |
+| Related specification | [MA-BILL-001 — Monetization & Entitlement Specification](https://github.com/itswork-app/modulajar/blob/docs/product-definition-requirements-baseline/docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md) (separate Draft PR #115; dependency not merged into `main`) |
+| Technical decisions | [MA-ADR-BILL-001 — Billing Architecture Decision Records](./BILLING_ARCHITECTURE_DECISIONS.md) (proposed; review pending) |
+| Source traceability | [MA-BILL-003 — Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) (source inspection baseline; not test evidence) |
 | Supersedes | None; identifies legacy contract conflicts requiring controlled updates |
 | Classification | Internal engineering specification |
 
@@ -362,7 +364,11 @@ Migration MUST be additive and backward-compatible until reconciliation proves p
 
 Do not drop, rewrite, or reinterpret legacy ledger records. No migration, production configuration change, or billing activation is authorized by this document.
 
-## 14. Architecture decision dependency\n\nThe proposed transaction, outbox, webhook inbox, usage reservation, provider-attempt, and worker-fencing decisions are documented in [MA-ADR-BILL-001](./BILLING_ARCHITECTURE_DECISIONS.md). Those ADRs remain proposed and require the reviews listed in that document. Implementation MUST NOT begin by treating proposed ADRs as approved decisions.\n\n## 17. Release gates
+## 14. Architecture decision dependency
+
+The proposed transaction, outbox, webhook inbox, usage reservation, provider-attempt, and worker-fencing decisions are documented in [MA-ADR-BILL-001](./BILLING_ARCHITECTURE_DECISIONS.md). Those ADRs remain proposed and require the reviews listed in that document. Implementation MUST NOT begin by treating proposed ADRs as approved decisions.
+
+## 16. Release gates
 
 | Gate | Requirement | Evidence required |
 |---|---|---|
@@ -377,7 +383,7 @@ Do not drop, rewrite, or reinterpret legacy ledger records. No migration, produc
 
 **Production billing remains NO-GO until every applicable gate is closed.**
 
-## 18. Standards and control traceability
+## 17. Standards and control traceability
 
 This is an engineering control mapping, not a certification claim or a substitute for licensed standards text and formal conformity assessment.
 
@@ -393,7 +399,7 @@ This is an engineering control mapping, not a certification claim or a substitut
 
 The project MUST maintain a versioned standards register identifying the adopted edition, applicable controls, applicability rationale, and evidence owner. Exact clause/control identifiers MUST be verified against the adopted official editions before claiming traceability closure.
 
-## 19. Open product and engineering decisions
+## 18. Open product and engineering decisions
 
 | Decision ID | Question | Status |
 |---|---|---|
@@ -409,7 +415,7 @@ The project MUST maintain a versioned standards register identifying the adopted
 | OD-BILL-23 | Legacy credit-to-MUU coexistence or conversion policy | Pending; no conversion authorized |
 | OD-BILL-24 | Accounting treatment, tax invoice, and refund requirements | Finance/Legal review required |
 
-## 20. Approval record
+## 19. Approval record
 
 | Role | Decision | Date |
 |---|---|---|
