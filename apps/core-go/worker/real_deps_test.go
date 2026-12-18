@@ -7,14 +7,14 @@ import (
 	"modulajar/apps/core-go/planner"
 	"modulajar/apps/core-go/render"
 	"modulajar/apps/core-go/validator"
-	"os"
 	"testing"
 	"strings"
 )
 
 func TestNewRealWorker(t *testing.T) {
-	os.Setenv("GEMINI_API_KEY", "test-key")
-	os.Setenv("GCS_BUCKET", "test-bucket")
+	t.Setenv("NODE_ENV", "test")
+	t.Setenv("GEMINI_API_KEY", "test-key")
+	t.Setenv("GCS_BUCKET", "")
 
 	ctx := context.Background()
 	w, err := NewRealWorker(ctx)
