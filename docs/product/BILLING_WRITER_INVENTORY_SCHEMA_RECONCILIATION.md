@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | MA-BILL-005 |
 | Version | 1.0-draft |
-| Status | **AUDIT BASELINE — STAGING SCHEMA NOT VERIFIED** |
+| Status | **STAGING SCHEMA INSPECTED — GOOSE CLI PARITY AND RUNTIME ROLE VALIDATION OPEN** |
 | Audit type | Read-only writer inventory and repository migration reconciliation |
 | Source baseline | `main`, source blob SHAs listed below |
 | Date | 2026-12-18 |
@@ -139,6 +139,27 @@ Before implementation, collect:
 3. Exact deployed API and worker commit SHAs.
 4. Database role grants, triggers, and indexes affecting these tables.
 5. Any manual SQL or provider reconciliation scripts outside this repository migration chain.
+
+## 4.3 Live staging evidence collected 2026-12-18
+
+A read-only inspection was performed against the isolated Neon staging project after the migration bootstrap described in the PR evidence package.
+
+| Item | Observed result | Qualification |
+|---|---|---|
+| Project | `modulajar-staging` / `cool-base-76323279` | Isolated staging project |
+| Branch | `staging` / `br-divine-morning-bi3uofkg` | PostgreSQL 17.12 |
+| Database | `modulajar` | No production data copied |
+| Migration ledger | Baseline 0 plus versions 1–24, all `is_applied=true` | Ledger is Goose-compatible; exact SQL was applied transactionally through Neon, not by Goose CLI |
+| Public base tables | 30 | Catalog inspection |
+| RLS | 0/30 tables enabled; 0 forced | Confirmed by `pg_class.relrowsecurity/relforcerowsecurity` |
+| Postgres roles | `modulajar_owner`, `modulajar_runtime` exist | Role existence does not prove application connectivity |
+| Explicit table grants | Owner has table grants; no explicit `information_schema.role_table_grants` rows for `modulajar_runtime` | Runtime role permissions and inherited/default grants require a complete effective-privilege review |
+
+**Updated P0-1B assessment:** the staging catalog and migration ledger have now been inspected and versions 001–024 are present. This closes the initial unknown migration-head question for this isolated staging branch only. It does **not** close Goose CLI parity, full schema-vs-migration diff, effective runtime-role permissions, or deployed-service SHA reconciliation.
+
+**New operational blocker:** do not point Railway API or worker at `modulajar_runtime` until its effective schema/table/sequence privileges are deliberately validated. Do not solve this by granting broad owner/admin privileges. Runtime role connectivity has not yet been exercised by an application service.
+
+**RLS remains open:** the live catalog confirms no RLS is enabled. This is not permission to enable RLS ad hoc; the complete API/worker/admin writer inventory and tenant context propagation must be reconciled first.
 
 ## 5. Cross-cutting contract gaps
 
