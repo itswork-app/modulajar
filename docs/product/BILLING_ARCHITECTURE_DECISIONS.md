@@ -9,6 +9,7 @@
 | Related specification | [MA-BILL-002 Billing Remediation Specification](./BILLING_REMEDIATION_SPECIFICATION.md) |
 | Source traceability | [MA-BILL-003 Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) |
 | Readiness audit | [MA-BILL-004 Billing Implementation Readiness Audit](./BILLING_IMPLEMENTATION_READINESS_AUDIT.md) |
+| Writer inventory | [MA-BILL-005 Billing Writer Inventory and Schema Reconciliation](./BILLING_WRITER_INVENTORY_SCHEMA_RECONCILIATION.md) |
 | Scope | Billing transaction safety, asynchronous delivery, payment callbacks, usage settlement, provider cost evidence |
 
 ## 1. Decision summary
