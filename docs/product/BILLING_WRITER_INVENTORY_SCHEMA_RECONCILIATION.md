@@ -337,3 +337,10 @@ Verified results:
 - Migration 024 seeds a hidden `global_banner` with text `Production environment active`; `visible=false`, but the staging copy should be reviewed before enabling that banner.
 
 No production rows were copied and no runtime services have connected to this database.
+
+
+## 14. Deployment topology correction — approved target is Railway, not GCP
+
+The approved architecture direction is Railway for API and worker, Vercel for frontend applications, and Neon PostgreSQL as SSOT. Inspection of the checked-in `main` branch nevertheless finds only the legacy GCP backend deployment path: `cloudbuild.yaml`, `docs/deployment/CLOUD_BUILD.md`, `.github/workflows/deploy-api-ts.yaml`, and `.github/workflows/deploy-worker-go.yaml`. No Railway project configuration or Railway deployment workflow was found in the inspected tree.
+
+This is a source-control configuration drift finding (F-BILL-016), not proof of the live hosting provider. The live Railway project/service inventory, environment variables, deploy SHA, domains, health checks, and staging isolation remain unverified. No GCP or Railway deployment was invoked.
