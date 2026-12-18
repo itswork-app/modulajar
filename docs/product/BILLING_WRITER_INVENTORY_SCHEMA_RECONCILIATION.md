@@ -153,11 +153,11 @@ A read-only inspection was performed against the isolated Neon staging project a
 | Public base tables | 30 | Catalog inspection |
 | RLS | 0/30 tables enabled; 0 forced | Confirmed by `pg_class.relrowsecurity/relforcerowsecurity` |
 | Postgres roles | `modulajar_owner`, `modulajar_runtime` exist | Role existence does not prove application connectivity |
-| Explicit table grants | Owner has table grants; no explicit `information_schema.role_table_grants` rows for `modulajar_runtime` | Runtime role permissions and inherited/default grants require a complete effective-privilege review |
+| Runtime table grants | Direct ACL inspection (`aclexplode`) shows `modulajar_runtime` has SELECT, INSERT, UPDATE, DELETE on all 30 public tables and USAGE/SELECT on `goose_db_version_id_seq` | Excessive write/delete authority; wallet_ledger is not append-only at the database privilege boundary |
 
 **Updated P0-1B assessment:** the staging catalog and migration ledger have now been inspected and versions 001–024 are present. This closes the initial unknown migration-head question for this isolated staging branch only. It does **not** close Goose CLI parity, full schema-vs-migration diff, effective runtime-role permissions, or deployed-service SHA reconciliation.
 
-**New operational blocker:** do not point Railway API or worker at `modulajar_runtime` until its effective schema/table/sequence privileges are deliberately validated. Do not solve this by granting broad owner/admin privileges. Runtime role connectivity has not yet been exercised by an application service.
+**Critical operational blocker:** `modulajar_runtime` already has broad direct DML grants on all 30 public tables, including UPDATE and DELETE on `wallet_ledger`, `platform_audit_logs`, `payment_events`, `receipts`, and `platform_keys`. It also has sequence USAGE/SELECT. This violates the intended append-only ledger/audit boundary and least-privilege principle. The runtime role is not a safe production role as currently granted. A reviewed privilege matrix must distinguish API, worker, and migration duties; remove UPDATE/DELETE from append-only evidence tables; restrict platform/configuration tables; and validate all actual writers before changing grants. No grants were changed during this read-only audit.
 
 **RLS remains open:** the live catalog confirms no RLS is enabled. This is not permission to enable RLS ad hoc; the complete API/worker/admin writer inventory and tenant context propagation must be reconciled first.
 
