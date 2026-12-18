@@ -18,7 +18,7 @@ The target hosting decision is now Vercel for frontend applications and Railway 
 
 | Finding ID | Severity | Finding | Evidence / affected documents | Required action | Status |
 |---|---|---|---|---|---|
-| DOC-001 | Critical | Two directories claim canonical authority: docs/canon and docs/canonical | docs/canon/01-domain-model.md; docs/canonical/README.md | Establish one normative index and reconcile overlapping specifications; preserve history | OPEN |
+| DOC-001 | High | Legacy docs/canonical/README.md claimed immutable authority while docs/README.md already defined docs/canon as current contract candidates | docs/README.md; docs/canon/; docs/canonical/README.md | Updated docs/README.md and docs/canonical/README.md to clarify authority; full contract reconciliation remains open | IN BRANCH |
 | DOC-002 | Critical | Historical audit report is stale relative to repository evolution | docs/AUDIT_REPORT_FULL.md describes 7 migrations and older branch/commit context; current repository inventory previously identified migrations 001–024 | Mark historical snapshot; create current audit with commit, scope, evidence, and NOT VERIFIED status | OPEN |
 | DOC-003 | High | Architecture spec describes Cloud Run and older runtime baselines | docs/canonical/ARCHITECTURE.md | Updated in this branch to Vercel + Railway target; verify implementation separately | IN BRANCH |
 | DOC-004 | High | Cloud Build guide reads as active deployment instruction despite target platform decision | docs/deployment/CLOUD_BUILD.md and cloudbuild.yaml | Legacy guide marked superseded as target; retain rollback evidence | IN BRANCH |
