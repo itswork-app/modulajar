@@ -226,3 +226,86 @@ The read-only procedure for collecting deployed commit SHAs, Goose migration sta
 This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
 
 **Readiness remains NOT READY** until MA-BILL-004 gates and the P0 closures in this document are evidenced.
+
+## 10. Repository-wide deployment and operational scan addendum
+
+### 10.1 Actual worker build entrypoint
+
+The repository contains two Go worker entrypoints:
+
+- `apps/core-go/cmd/worker/main.go`
+- `apps/worker-go/main.go`
+
+The deployment definitions inspected build **`apps/worker-go/Dockerfile`**, whose Go build runs from `apps/worker-go` and compiles that module's main package. Both worker entrypoints import the shared `apps/core-go/db` and `apps/core-go/worker` packages, but the production Cloud Build and manual GitHub Actions worker deployment definitions point to the `apps/worker-go/Dockerfile` image.
+
+Consequences:
+- For deployed-worker behavior, prioritize `apps/worker-go/main.go` and shared `apps/core-go` packages.
+- `apps/core-go/cmd/worker/main.go` is a second executable path and should not be treated as the deployed binary without deployment evidence.
+- This source observation does not establish which image or commit is currently running in any environment.
+
+### 10.2 Worker completion and referral reward transaction
+
+The Go `MarkJobDone` SQL statement performs job status update, referral reward flag update, and reward ledger insert through one CTE statement. This is a positive atomicity property for that particular SQL execution.
+
+However:
+- The status is read and validated in a separate query before the CTE.
+- The CTE update predicate is only job ID and workspace ID; it does not require the previously observed status or a worker lease/fencing token.
+- The handler ignores errors returned by `MarkJobDone`, `MarkJobFailed`, and package status updates.
+- A stale worker can therefore race with a retry/reacquisition and attempt a terminal transition without proving current ownership.
+- The referral reward update has a `reward_granted = false` predicate, which limits duplicate reward grants from this CTE, but does not solve stale job ownership.
+
+This confirms the need for compare-and-set transitions plus lease/fencing, and for the handler to propagate persistence failures.
+
+### 10.3 Platform manual retry audit atomicity
+
+The platform retry route updates a failed job to queued, then inserts a platform audit log in a separate database operation. If the audit insert fails after the state update commits, the job may be requeued without its corresponding audit record.
+
+Required target: state change and audit event should commit in one transaction, or a durable transactional outbox must guarantee audit delivery. This route is platform-guarded in the inspected source.
+
+### 10.4 Test database isolation risk
+
+The Go DB test setup reads `DATABASE_URL` directly and performs cleanup DELETE statements against generation job rows with test-like identifiers/workspace IDs. The test source does not demonstrate a hard guard that rejects production database targets.
+
+Required operational gate:
+- Run database integration tests only against ephemeral/Testcontainers or a dedicated disposable test database.
+- Add an explicit environment/connection safety guard before any cleanup statement.
+- Never supply production `DATABASE_URL` to test commands.
+- Include test isolation evidence in the implementation verification plan.
+
+No tests were run during this audit.
+
+### 10.5 Deployment source files inspected
+
+| File | Blob SHA | Evidence |
+|---|---|---|
+| `.github/workflows/deploy-worker-go.yaml` | `d338aa2165b11a2d3b2ec060b1932937fdd24512` | Manual worker deploy builds `apps/worker-go/Dockerfile` |
+| `cloudbuild.yaml` | `fe3dea01a63488786798181a186c3f028c063fd5` | Cloud Build builds API and worker images from the same `$COMMIT_SHA` and deploys Cloud Run services |
+| `apps/worker-go/Dockerfile` | `5ef978aac37881b2a308f303126cc87858a836c6` | Compiles `apps/worker-go` module |
+| `apps/worker-go/main.go` | `a8fafa7f7e182f69a5686c86064eb50e515b3bea` | Worker HTTP service entrypoint |
+| `apps/core-go/cmd/worker/main.go` | `5f9afec2ae5a1b198ca98dc6a74851250d19a88c` | Alternate worker entrypoint |
+| `apps/api-ts/src/routes/platform.ts` | `2b6626cb0b71c47f45c035b0c312cb8aa4937169` | Platform retry state update followed by separate audit insert |
+| `apps/core-go/db/db_test.go` | `52e5d1941e3916bae3d2b4145a3fe0e5c8fe2db7` | Test setup cleanup statements using `DATABASE_URL` |
+| `apps/core-go/db/db.go` | `60f8115a296f4350853c9318fc3dd997ef8b2337` | Job acquire/complete/fail and referral reward SQL |
+| `apps/core-go/worker/handler.go` | `ef116dec9c0ceb467b1b349114de27063449a401` | Worker handler ignores several persistence errors |
+
+### 10.6 Updated P0/P1 implications
+
+| Priority | Item | Required closure |
+|---|---|---|
+| P0 | Worker lease/fencing and stale-worker protection | Lease expiry, ownership token, compare-and-set SQL, stale worker tests |
+| P0 | Generation/bundle atomic acceptance | Reservation + job(s) + outbox in one transaction |
+| P0 | Voucher redemption atomicity | Voucher state + receipt + grant/ledger in one transaction |
+| P1 | Worker persistence error handling | No silent success when job/package state writes fail |
+| P1 | Platform retry audit atomicity | Retry and audit event commit together |
+| P1 | Integration test DB safety | Production-target rejection and disposable DB evidence |
+| P1 | Deployment baseline | Pin actual deployed API/worker SHA from Cloud Run metadata |
+
+## 11. Staging evidence collection
+
+The read-only procedure for collecting deployed commit SHAs, Goose migration status, and live staging schema metadata is defined in [MA-BILL-006 — Staging Billing Evidence Collection Protocol](./BILLING_STAGING_EVIDENCE_COLLECTION.md). No connection string, credential, or production data should be shared.
+
+## 12. Explicit non-authorization
+
+This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
+
+**Readiness remains NOT READY** until MA-BILL-004 gates and the P0 closures in this document are evidenced.
