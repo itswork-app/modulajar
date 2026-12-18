@@ -9,6 +9,7 @@
 | Related specification | [MA-BILL-001 — Monetization & Entitlement Specification](https://github.com/itswork-app/modulajar/blob/docs/product-definition-requirements-baseline/docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md) (separate Draft PR #115; dependency not merged into `main`) |
 | Technical decisions | [MA-ADR-BILL-001 — Billing Architecture Decision Records](./BILLING_ARCHITECTURE_DECISIONS.md) (proposed; review pending) |
 | Source traceability | [MA-BILL-003 — Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) (source inspection baseline; not test evidence) |
+| Readiness audit | [MA-BILL-004 — Billing Implementation Readiness Audit](./BILLING_IMPLEMENTATION_READINESS_AUDIT.md) (**NOT READY FOR IMPLEMENTATION**) |
 | Supersedes | None; identifies legacy contract conflicts requiring controlled updates |
 | Classification | Internal engineering specification |
 
