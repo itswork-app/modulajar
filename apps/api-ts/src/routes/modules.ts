@@ -299,10 +299,8 @@ export default async function modulesRoutes(fastify: FastifyInstance) {
                     const artifactUri = firstReceipt.pdf_path.trim();
                     const match = /^gcs:\/\/([^/]+)\/(.+)$/.exec(artifactUri);
                     const objectPath = match?.[2];
-                    const safeObjectPath = objectPath
-                        && !objectPath.split('/').some((segment: string) => !segment || segment === '.' || segment === '..');
-
-                    if (configuredBucket && match && match[1] === configuredBucket && safeObjectPath) {
+                    if (configuredBucket && match && match[1] === configuredBucket && objectPath
+                        && !objectPath.split('/').some((segment: string) => !segment || segment === '.' || segment === '..')) {
                         try {
                             pdfDownloadUrl = await fastify.storage.generateSignedUrl(configuredBucket, objectPath);
                             pdfSha256 = firstReceipt.pdf_sha256 || '';
