@@ -6,6 +6,7 @@ import (
 )
 
 func TestBootstrap(t *testing.T) {
+	t.Setenv("NODE_ENV", "test")
 	// Set environment variables for bootstrap if not already set (e.g. locally)
 	os.Setenv("SKIP_SERVER", "true")
 	if os.Getenv("DATABASE_URL") == "" {
@@ -28,6 +29,7 @@ func TestBootstrap(t *testing.T) {
 }
 
 func TestBootstrap_FailDB(t *testing.T) {
+	t.Setenv("NODE_ENV", "test")
 	os.Setenv("SKIP_SERVER", "true")
 	os.Setenv("DATABASE_URL", "postgres://invalid")
 	defer os.Unsetenv("SKIP_SERVER")

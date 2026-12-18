@@ -101,6 +101,41 @@ test('SMOKE PHASE 3: Module Detail Integrity', async (t) => {
         t.equal(body.pdf.sha256, 'sha256-hash');
     });
 
+    await t.test('GET /modules/:id — does not sign or expose an artifact from another bucket', async (t) => {
+        const fastify = buildApp({
+            pkgRows: [{
+                id: 'mod_2',
+                workspace_id: WORKSPACE_ID,
+                public_id: 'PID-2',
+                status: 'done',
+                kelas: '4'
+            }],
+            jobRows: [{
+                package_id: 'mod_2',
+                metadata: {
+                    pdf_receipts: {
+                        main: {
+                            pdf_path: 'gcs://untrusted-bucket/path/to/pdf.pdf',
+                            pdf_sha256: 'sha256-hash'
+                        }
+                    }
+                }
+            }]
+        });
+        await fastify.ready();
+        process.env.GCS_BUCKET = BUCKET;
+
+        const res = await fastify.inject({
+            method: 'GET',
+            url: `/w/${WORKSPACE_ID}/modules/mod_2`,
+            headers: { Authorization: `Bearer ${USER_ID}` },
+        });
+
+        t.equal(res.statusCode, 200);
+        t.equal(res.json().pdf, null, 'Invalid bucket artifact must not be exposed');
+        await fastify.close();
+    });
+
     await t.test('GET /modules/:id — FAIL 404 for wrong workspace', async (t) => {
         const fastify = buildApp({
             pkgRows: [{

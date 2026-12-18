@@ -102,8 +102,11 @@ func NewWorker(deps WorkerDeps) *Worker {
 // ExecuteJob runs the planner + validator + doc graph + HTML composer pipeline.
 // Invariant: Job is marked done ONLY if PDF generation and Upload are successful.
 func (w *Worker) ExecuteJob(ctx context.Context, payload TaskPayload, logger *slog.Logger) (result *WorkerResult, err error) {
-	didSecret := os.Getenv("DID_SECRET")
+	didSecret := strings.TrimSpace(os.Getenv("DID_SECRET"))
 	if didSecret == "" {
+		if strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production") {
+			return nil, fmt.Errorf("DID_SECRET is required when NODE_ENV=production")
+		}
 		didSecret = "modulajar-did-dev-secret"
 	}
 

@@ -31,14 +31,14 @@ const buildApp = () => {
                 const [workspaceId, publicId] = params;
 
                 if (workspaceId === 'ws-1' && publicId === 'doc-ready') {
-                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'files/doc.pdf' }] };
+                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'gcs://mock-bucket/files/doc.pdf' }] };
                 }
                 if (workspaceId === 'ws-1' && publicId === 'doc-pending') {
-                    return { rowCount: 1, rows: [{ id: '2', workspace_id: 'ws-1', status: 'pending', gcs_path: 'files/pending.pdf' }] };
+                    return { rowCount: 1, rows: [{ id: '2', workspace_id: 'ws-1', status: 'pending', gcs_path: 'gcs://mock-bucket/files/pending.pdf' }] };
                 }
                 // doc-other belongs to ws-2 — querying with ws-1 returns nothing (tenant isolation!)
                 if (workspaceId === 'ws-2' && publicId === 'doc-other') {
-                    return { rowCount: 1, rows: [{ id: '3', workspace_id: 'ws-2', status: 'ready', gcs_path: 'files/secret.pdf' }] };
+                    return { rowCount: 1, rows: [{ id: '3', workspace_id: 'ws-2', status: 'ready', gcs_path: 'gcs://mock-bucket/files/secret.pdf' }] };
                 }
                 return { rowCount: 0, rows: [] };
             }
@@ -124,6 +124,36 @@ test('Download Endpoint', async (t) => {
         await fastify.close();
     });
 
+    await t.test('Error: Artifact URI bucket does not match configured bucket', async (t) => {
+        const fastify = Fastify();
+        fastify.decorate('storage', {
+            generateSignedUrl: async () => { throw new Error('must not sign mismatched bucket'); }
+        });
+        fastify.decorate('db', {
+            query: async (sql: string) => {
+                if (sql.includes('FROM workspace_members')) return { rowCount: 1, rows: [{}] };
+                if (sql.includes('FROM documents')) {
+                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'gcs://other-bucket/files/doc.pdf' }] };
+                }
+                return { rowCount: 0, rows: [] };
+            }
+        } as any);
+        process.env.GCS_BUCKET = 'mock-bucket';
+        fastify.register(mockAuthPlugin);
+        fastify.register(workspaceGuardPlugin);
+        fastify.register(documentsRoutes);
+        await fastify.ready();
+
+        const res = await fastify.inject({
+            method: 'GET',
+            url: '/w/ws-1/documents/doc-ready/download',
+            headers: { Authorization: 'Bearer user_1' }
+        });
+        t.equal(res.statusCode, 409);
+        t.match(res.json().error, /artifact is unavailable/i);
+        await fastify.close();
+    });
+
 });
 
 // ═══════════════════════════════════════════
@@ -146,7 +176,7 @@ test('Download endpoint — 500 branches', async (t) => {
                 }
                 if (sql.includes('FROM documents')) {
                     // Return a ready doc
-                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'files/doc.pdf' }] };
+                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'gcs://mock-bucket/files/doc.pdf' }] };
                 }
                 return { rowCount: 0, rows: [] };
             }
@@ -188,7 +218,7 @@ test('Download endpoint — 500 branches', async (t) => {
                     return { rowCount: 1, rows: [{}] };
                 }
                 if (sql.includes('FROM documents')) {
-                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'files/doc.pdf' }] };
+                    return { rowCount: 1, rows: [{ id: '1', workspace_id: 'ws-1', status: 'ready', gcs_path: 'gcs://mock-bucket/files/doc.pdf' }] };
                 }
                 return { rowCount: 0, rows: [] };
             }

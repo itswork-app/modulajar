@@ -7,13 +7,14 @@ import (
 	"modulajar/apps/core-go/planner"
 	"modulajar/apps/core-go/render"
 	"modulajar/apps/core-go/validator"
-	"os"
 	"testing"
+	"strings"
 )
 
 func TestNewRealWorker(t *testing.T) {
-	os.Setenv("GEMINI_API_KEY", "test-key")
-	os.Setenv("GCS_BUCKET", "test-bucket")
+	t.Setenv("NODE_ENV", "test")
+	t.Setenv("GEMINI_API_KEY", "test-key")
+	t.Setenv("GCS_BUCKET", "")
 
 	ctx := context.Background()
 	w, err := NewRealWorker(ctx)
@@ -59,4 +60,23 @@ func TestRealDepsWrappers(t *testing.T) {
 	tryPanic(func() { jobStore.SaveDocument(context.Background(), db.Document{}) })
 	tryPanic(func() { jobStore.UpdateDocumentStatus(context.Background(), "test", "test", "test") })
 	tryPanic(func() { jobStore.UpdateDocumentMetadata(context.Background(), "test", "test", nil) })
+}
+
+func TestNewRealWorkerRejectsMissingProductionStorage(t *testing.T) {
+	t.Setenv("NODE_ENV", "production")
+	t.Setenv("GCS_BUCKET", "")
+	t.Setenv("GEMINI_API_KEY", "test-key")
+	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+
+	w, err := NewRealWorker(context.Background())
+	if err == nil {
+		t.Fatal("expected production worker initialization to fail without object storage")
+	}
+	if w != nil {
+		t.Fatal("worker must not be returned when production storage is unavailable")
+	}
+	if !strings.Contains(err.Error(), "object storage is required") {
+		t.Fatalf("unexpected error: %v", err)
+	}
 }

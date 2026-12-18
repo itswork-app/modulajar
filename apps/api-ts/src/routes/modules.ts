@@ -294,22 +294,25 @@ export default async function modulesRoutes(fastify: FastifyInstance) {
 
             if (meta.pdf_receipts && Object.keys(meta.pdf_receipts).length > 0) {
                 const firstReceipt = Object.values(meta.pdf_receipts)[0] as any;
-                if (firstReceipt.pdf_path) {
-                    // For safety, generate signed URL if needed, but for now we format it
-                    pdfDownloadUrl = firstReceipt.pdf_path;
-                    if (pdfDownloadUrl.startsWith('gcs://')) {
-                        const path = pdfDownloadUrl.replace('gcs://' + (process.env.GCS_BUCKET || 'modulajar-assets-dev') + '/', '');
+                if (typeof firstReceipt.pdf_path === 'string') {
+                    const configuredBucket = process.env.GCS_BUCKET?.trim();
+                    const artifactUri = firstReceipt.pdf_path.trim();
+                    const match = /^gcs:\/\/([^/]+)\/(.+)$/.exec(artifactUri);
+                    const objectPath = match?.[2];
+                    if (configuredBucket && match && match[1] === configuredBucket && objectPath
+                        && !objectPath.split('/').some((segment: string) => !segment || segment === '.' || segment === '..')) {
                         try {
-                            pdfDownloadUrl = await fastify.storage.generateSignedUrl(
-                                process.env.GCS_BUCKET || 'modulajar-assets-dev',
-                                path
-                            );
+                            pdfDownloadUrl = await fastify.storage.generateSignedUrl(configuredBucket, objectPath);
+                            pdfSha256 = firstReceipt.pdf_sha256 || '';
                         } catch (err) {
-                            fastify.log.error(err, 'Failed to generate signed URL');
-                            pdfDownloadUrl = null; // Fallback or handle error
+                            fastify.log.error({ err }, 'Failed to generate signed URL');
+                            pdfDownloadUrl = null;
                         }
+                    } else {
+                        // Never return raw object URIs or sign an object from an unconfigured bucket.
+                        fastify.log.warn({ workspace_id: workspaceId, module_id: moduleId }, 'PDF artifact URI failed storage boundary validation');
+                        pdfDownloadUrl = null;
                     }
-                    pdfSha256 = firstReceipt.pdf_sha256 || '';
                 }
             }
 
