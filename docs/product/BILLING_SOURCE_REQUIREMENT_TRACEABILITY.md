@@ -11,7 +11,7 @@
 
 ## 1. Purpose and evidence rules
 
-The deeper worker/payment lifecycle readiness conclusions are consolidated in [MA-BILL-004 — Billing Implementation Readiness Audit](./BILLING_IMPLEMENTATION_READINESS_AUDIT.md).
+The deeper worker/payment lifecycle readiness conclusions are consolidated in [MA-BILL-004 — Billing Implementation Readiness Audit](./BILLING_IMPLEMENTATION_READINESS_AUDIT.md). The full billing writer and schema inventory is recorded in [MA-BILL-005](./BILLING_WRITER_INVENTORY_SCHEMA_RECONCILIATION.md).
 
 This matrix connects each remediation requirement to the current source implementation and the evidence needed to close it. It is intended to prevent missed legacy write paths and distinguish documented intent from verified behavior.
 
