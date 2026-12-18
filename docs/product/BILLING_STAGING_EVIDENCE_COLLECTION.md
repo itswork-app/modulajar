@@ -223,3 +223,25 @@ P0-1 can be marked **CLOSED** only when:
 - The evidence package is reviewed and signed off.
 
 Until then, implementation readiness remains **NOT READY**.
+
+
+## 10. Newly provisioned isolated staging project
+
+A new Neon project was provisioned for a clean ModulAjar staging environment on 2026-12-18 after the previously named `modulajar` and `itswork-prod` projects were found to have archived production branches.
+
+Provisioning evidence:
+- Project: `modulajar-staging`
+- Project ID: `cool-base-76323279`
+- Region: `aws-ap-southeast-1`
+- PostgreSQL: 17
+- Default branch: `staging`
+- Branch ID: `br-divine-morning-bi3uofkg`
+- Database: `modulajar`
+- Branch state at verification: `ready`
+- Branch was created as a new project default branch, not forked from an existing production branch.
+- Initial catalog inspection showed only the `public` schema and no application tables.
+- No production data was copied. No application migration was applied in this provisioning step.
+
+This provides an isolated target for the next staging bootstrap step. It does **not** close P0-1: the new environment has no applied migration ledger, no application schema, and no deployed API/worker services or deployed commit SHAs yet.
+
+Before running the repository's migration chain, confirm the exact migration source revision and use the approved staging bootstrap procedure. Never point the application or migration runner at any existing production project.
