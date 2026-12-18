@@ -1,7 +1,7 @@
 # ModulAjar Documentation System
 
 - Document ID: MJA-DOC-INDEX-001
-- Version: 1.1.0
+- Version: 1.2.0
 - Status: DRAFT — controlled through pull request
 - Effective date: 2026-12-18
 - Owner: ModulAjar Product / Engineering
@@ -24,7 +24,7 @@ This index is the entry point for controlled requirements, architecture, securit
 | Governance | Document control, standards, decisions and audit register | [00-governance](./00-governance/) |
 | Product | Product scope, personas, outcomes and acceptance | Inventory and authoring pending |
 | Requirements | Functional/non-functional requirements | Inventory and reconciliation pending |
-| Architecture | Context, components, data, interfaces and ADRs | [canon](./canon/) and [ADR-001](./03-architecture/ADR/ADR-001-vercel-railway-hosting.md) |
+| Architecture | Context, components, data, interfaces and ADRs | [canon](./canon/), [ADR-001 hosting](./03-architecture/ADR/ADR-001-vercel-railway-hosting.md), [ADR-002 R2 storage](./03-architecture/ADR/ADR-002-cloudflare-r2-object-storage.md) |
 | Security | Threat model, access control, privacy | Inventory and evidence audit pending |
 | Quality | Quality plan, test strategy and traceability | Existing CI/test evidence requires reconciliation |
 | Operations | Deployment, backup, recovery and observability | [deployment](./deployment/) |
@@ -33,7 +33,7 @@ This index is the entry point for controlled requirements, architecture, securit
 
 ## Legacy and transitional material
 - docs/canon/ contains current technical contract candidates. They are not automatically Approved; reconcile each against current code and tests.
-- docs/canonical/ is a legacy specification set with older stack assumptions and original product scope. Preserve it for history; do not use it as the current architecture authority. The architecture file in that folder has been updated as a transition reference to the accepted Vercel/Railway target.
+- docs/canonical/ is a legacy specification set with older stack assumptions and original product scope. Preserve it for history; do not use it as the current architecture authority. The architecture file in that folder is a transition reference to the accepted Vercel/Railway/R2 target.
 - Existing audit reports and release checklists are point-in-time records. Their evidence date and baseline commit must remain visible.
 - Historical reports are not deleted during this baseline.
 
