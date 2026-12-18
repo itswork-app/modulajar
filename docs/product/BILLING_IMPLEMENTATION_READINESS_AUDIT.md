@@ -231,6 +231,15 @@ The repository has two Go worker entrypoints, but both `cloudbuild.yaml` and the
 
 The expanded writer, deployment, worker, platform retry, and test-isolation evidence is recorded in [MA-BILL-005](./BILLING_WRITER_INVENTORY_SCHEMA_RECONCILIATION.md).
 
+
+### F-BILL-015 — No row-level security is enabled in the fresh staging schema
+
+**Severity: High / P1 defense-in-depth and tenant isolation**
+
+A live catalog inspection of the newly provisioned isolated staging database after applying migrations 001–024 found 30 public base tables and zero tables with `relrowsecurity=true`; no RLS policies or non-internal triggers were present. The checked-in migrations also contain no RLS enablement or policy DDL. This does not prove an exploitable cross-tenant path by itself because API-level workspace guards exist, but it means tenant isolation is not enforced as a database-level boundary.
+
+**Required closure:** document and approve the intended tenant isolation model; use a least-privilege runtime database role; implement and test RLS policies or document an explicitly accepted compensating-control design; include negative cross-tenant tests for reads and writes. Do not enable RLS ad hoc before verifying every application writer and worker path.
+
 ## 8. Explicit non-authorization
 
 This audit does not authorize application code changes, SQL migrations, live provider configuration, data conversion, production deployment, or live payment processing.
