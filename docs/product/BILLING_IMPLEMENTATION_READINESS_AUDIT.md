@@ -320,3 +320,16 @@ This source review was performed against `main` at baseline commit `c09548963104
 - **Billing readiness: NOT READY.** These findings must be remediated in reviewed, isolated changes with targeted concurrency, fault-injection, webhook replay, amount/currency mismatch, and stale-worker tests before any live payment activation.
 
 The CI runs for PR #116 and PR #117 completed with all seven jobs successful on their respective tested heads. CI success does not close any of the runtime correctness or security findings above. Neither PR has been merged and no deployment or live payment action was performed.
+
+
+### Additional source findings — usage reservation, bundles, and voucher grants
+
+| Finding | Evidence | Risk / required closure |
+|---|---|---|
+| Generation debit and job creation are separate commits | `apps/api-ts/src/routes/generate.ts` debits the wallet before inserting `generation_jobs`; package creation may also occur earlier. | P0 a later insert/template lookup failure can charge the workspace without a durable job. Reserve/debit, package/job creation, and outbox enqueue must commit atomically or use a recoverable reservation state. |
+| Bundle debit and bundle/job creation are separate commits | `apps/api-ts/src/routes/bundle.ts` debits first, then inserts bundle, package, and multiple generation jobs through separate queries. | P0 partial bundle creation or charge-without-work on any intermediate failure. One transaction must cover reservation, bundle, package, all jobs, and outbox records. |
+| Voucher redemption and credit/receipt writes are not one transaction | `apps/api-ts/src/routes/voucher.ts` calls voucher redemption, then separately inserts receipt, credits ledger, and updates receipt ledger ID. | P0 a voucher can be consumed while receipt or ledger credit fails. Redeem-state transition, receipt, and ledger grant must be atomic and idempotent. |
+| Generation idempotency lookup omits workspace scope in SQL and key omits teacher/package context | `generate.ts` computes a key from workspace, pack, semester, and school year, then looks up `generation_jobs` by `generation_id` only. | P1 cross-context collision / unintended reuse risk, compounded by the global UNIQUE constraint on `generation_id`. Confirm intended semantics and use an explicit composite key with tenant/context scope. |
+| Active-job guard is a check-then-act query | `generate.ts` selects active jobs before creating a job; there is no lock or database constraint shown that serializes concurrent requests. | P1 concurrent requests can both pass the guard. Enforce the invariant transactionally with a partial unique index or serialized workspace reservation, with race tests. |
+
+These additional findings reinforce that current generation and bundle flows do not meet the required atomic acceptance/reservation invariant. No code or database changes were made as part of this source review.
