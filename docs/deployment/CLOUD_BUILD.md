@@ -1,35 +1,16 @@
-# Deploy backend: Cloud Build vs manual
+# Legacy Deployment Record — Cloud Build / Cloud Run
 
-Backend (**api-ts** + **worker-go**) ke Cloud Run **`asia-southeast1`** didefinisikan di [`cloudbuild.yaml`](../../cloudbuild.yaml). Sumber kebenaran untuk **deploy otomatis** setelah merge ke `main` adalah **trigger Cloud Build** di GCP (mis. `modulajar-main-deploy`), bukan push-trigger GitHub Actions terpisah untuk service yang sama.
+- Document ID: MJA-OPS-DEP-LEGACY-001
+- Status: SUPERSEDED AS TARGET — retained for migration and rollback history
+- Superseded by: ADR-001 Vercel + Railway Hosting Target
+- Current target runbook: RAILWAY_VERCEL_TARGET.md
 
-## 1. Otomatis (disarankan)
+## Historical context
+The repository previously used Google Cloud Build to build and deploy Fastify API and Go worker to Google Cloud Run. The root cloudbuild.yaml and historical GitHub Actions deployment workflows represent that legacy deployment path.
 
-- **GCP Console** → Cloud Build → Triggers → trigger yang memakai `cloudbuild.yaml` pada push ke branch (mis. `main`).
-- Setelah `git push` ke `main`, build + deploy jalan di infrastruktur Google; tidak perlu menjalankan apa pun dari laptop.
+## Important
+This file is retained as a historical operational record and possible rollback reference. It is NOT the active target deployment instruction.
 
-## 2. Manual dari mesin lokal
+Do not execute Cloud Build or Cloud Run commands as the intended new deployment path. Do not delete legacy resources or disable deployment triggers until Railway cutover has passed acceptance and rollback criteria.
 
-Pastikan `gcloud` sudah login dan project benar (`gcloud config set project …`).
-
-Dari **akar repositori** (folder yang berisi `cloudbuild.yaml`):
-
-```bash
-gcloud builds submit --config=cloudbuild.yaml \
-  --substitutions=COMMIT_SHA=$(git rev-parse HEAD) \
-  .
-```
-
-`COMMIT_SHA` dipakai sebagai tag image di `cloudbuild.yaml`; untuk submit manual wajib diisi. Jika ada error substitusi, gunakan **Cloud Console → Cloud Build → Triggers → Run** pada branch/commit yang diinginkan (setara, tanpa CLI).
-
-## 3. Manual dari GitHub (hanya API atau hanya worker)
-
-Untuk kasus darurat, ada workflow **manual** (`workflow_dispatch`):
-
-- [`.github/workflows/deploy-api-ts.yaml`](../../.github/workflows/deploy-api-ts.yaml) — hanya image **api-ts**
-- [`.github/workflows/deploy-worker-go.yaml`](../../.github/workflows/deploy-worker-go.yaml) — hanya image **worker**
-
-Buka **GitHub → Actions → workflow terkait → Run workflow**. Ini **tidak** menggantikan satu run penuh `cloudbuild.yaml` (yang membangun keduanya sekaligus); gunakan jika perlu deploy satu service saja.
-
-## 4. Frontend (Vercel)
-
-Console, ops, dan landing tetap memakai workflow GitHub Actions ke Vercel (`deploy-console-web`, `deploy-ops-web`, `deploy-web`) — itu terpisah dari Cloud Build backend.
+The Railway/Vercel target is accepted at architecture decision level; provisioning, migration, and production deployment remain NOT VERIFIED.
