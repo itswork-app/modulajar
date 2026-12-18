@@ -29,7 +29,7 @@ It is intended to resolve inconsistencies among legacy product notes, wizard spe
 | Architecture scope | **Accepted by Product Owner** | Universal/extensible beyond the pilot |
 | Individual teacher experience | Proposed baseline | Primary launch persona |
 | Institutional/school experience | Partially specified | Capability intent exists; launch entitlement and multi-seat scope remain TBD |
-| Monetization | TBD | Existing wallet/credit/top-up behavior is legacy evidence, not a confirmed future pricing decision |
+| Monetization | **Accepted by Product Owner** | Hybrid Subscription + PAYG; plan prices, included usage, PAYG packs, expiry, and lifecycle parameters remain TBD; see `docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md` |
 | AI providers | Existing technical capability; policy TBD | Provider adapters exist; routing, model selection, and cost policy require separate controlled specification |
 | Hosting target | Accepted in separate architecture decision | Vercel for Next.js; Railway for API and Go worker; Neon PostgreSQL remains SSOT |
 | Object storage | Migration status unverified | Cloudflare R2 is the target direction; do not claim GCS-to-R2 migration complete |
@@ -205,18 +205,9 @@ The boundary between personal workspace and institution workspace, the organizat
 
 Purpose: provide transparent and auditable access to paid capabilities.
 
-Existing repository documents describe wallet balances, top-ups, credits, vouchers, referrals, and Xendit payment flows. These are existing design/implementation evidence, not a final commercial decision.
+The approved commercial model is **Hybrid Subscription + PAYG**. Subscription grants feature access and a defined periodic AI allowance; PAYG purchases add-on AI usage and do not independently unlock subscription-only features. Detailed entitlement, reservation, settlement, payment, refund, and reconciliation requirements are defined in `docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md`.
 
-The product MUST eventually define:
-- Plans and entitlements.
-- Included usage, if any.
-- PAYG or credit top-up rules, if any.
-- Price, tax, expiry, refund, and cancellation rules.
-- What happens when usage is exhausted.
-- Payment state transitions and webhook idempotency.
-- Ledger reconciliation and customer-visible transaction history.
-
-**Commercial model is TBD.** No subscription price, included AI quota, PAYG rate, or school seat price is approved by this PDRB.
+Plan names, prices, included quotas, PAYG pack sizes/rates, expiry, renewal/grace/cancellation rules, and school seat pricing remain **TBD**. The approved model does not authorize production billing activation.
 
 ## 7. Key user journeys
 
