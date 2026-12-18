@@ -217,17 +217,7 @@ Before implementation, collect:
 | `migrations/022_platform_admin_infrastructure.sql` | `a8d70d58eeae74ea5bf8c874109cea0a39976df3` |
 | `migrations/024_platform_advanced_infrastructure.sql` | `b13b01c48f29b3bb99fd9b0b7546ab70ef4172a2` |
 
-## 10. Staging evidence collection
-
-The read-only procedure for collecting deployed commit SHAs, Goose migration status, and live staging schema metadata is defined in [MA-BILL-006 — Staging Billing Evidence Collection Protocol](./BILLING_STAGING_EVIDENCE_COLLECTION.md). No connection string, credential, or production data should be shared.
-
-## 11. Explicit non-authorization
-
-This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
-
-**Readiness remains NOT READY** until MA-BILL-004 gates and the P0 closures in this document are evidenced.
-
-## 10. Repository-wide deployment and operational scan addendum
+## 10. Repository-wide deployment and operational scan
 
 ### 10.1 Actual worker build entrypoint
 
@@ -236,22 +226,22 @@ The repository contains two Go worker entrypoints:
 - `apps/core-go/cmd/worker/main.go`
 - `apps/worker-go/main.go`
 
-The deployment definitions inspected build **`apps/worker-go/Dockerfile`**, whose Go build runs from `apps/worker-go` and compiles that module's main package. Both worker entrypoints import the shared `apps/core-go/db` and `apps/core-go/worker` packages, but the production Cloud Build and manual GitHub Actions worker deployment definitions point to the `apps/worker-go/Dockerfile` image.
+The deployment definitions inspected build **`apps/worker-go/Dockerfile`**, whose Go build runs from `apps/worker-go` and compiles that module's main package. Both worker entrypoints import shared `apps/core-go/db` and `apps/core-go/worker` packages, but the Cloud Build and manual GitHub Actions worker deployment definitions point to the `apps/worker-go/Dockerfile` image.
 
 Consequences:
-- For deployed-worker behavior, prioritize `apps/worker-go/main.go` and shared `apps/core-go` packages.
+- For deployed-worker source review, prioritize `apps/worker-go/main.go` and shared `apps/core-go` packages.
 - `apps/core-go/cmd/worker/main.go` is a second executable path and should not be treated as the deployed binary without deployment evidence.
 - This source observation does not establish which image or commit is currently running in any environment.
 
 ### 10.2 Worker completion and referral reward transaction
 
-The Go `MarkJobDone` SQL statement performs job status update, referral reward flag update, and reward ledger insert through one CTE statement. This is a positive atomicity property for that particular SQL execution.
+The Go `MarkJobDone` SQL statement performs job status update, referral reward flag update, and reward ledger insert through one CTE statement. This is a positive atomicity property for that SQL execution.
 
 However:
-- The status is read and validated in a separate query before the CTE.
-- The CTE update predicate is only job ID and workspace ID; it does not require the previously observed status or a worker lease/fencing token.
+- Status is read and validated in a separate query before the CTE.
+- The CTE update predicate is job ID and workspace ID; it does not require the previously observed status or a worker lease/fencing token.
 - The handler ignores errors returned by `MarkJobDone`, `MarkJobFailed`, and package status updates.
-- A stale worker can therefore race with a retry/reacquisition and attempt a terminal transition without proving current ownership.
+- A stale worker can race with a retry/reacquisition and attempt a terminal transition without proving current ownership.
 - The referral reward update has a `reward_granted = false` predicate, which limits duplicate reward grants from this CTE, but does not solve stale job ownership.
 
 This confirms the need for compare-and-set transitions plus lease/fencing, and for the handler to propagate persistence failures.
@@ -260,11 +250,11 @@ This confirms the need for compare-and-set transitions plus lease/fencing, and f
 
 The platform retry route updates a failed job to queued, then inserts a platform audit log in a separate database operation. If the audit insert fails after the state update commits, the job may be requeued without its corresponding audit record.
 
-Required target: state change and audit event should commit in one transaction, or a durable transactional outbox must guarantee audit delivery. This route is platform-guarded in the inspected source.
+Required target: state change and audit event should commit in one transaction, or a durable transactional outbox must guarantee audit delivery. The route is platform-guarded in the inspected source.
 
 ### 10.4 Test database isolation risk
 
-The Go DB test setup reads `DATABASE_URL` directly and performs cleanup DELETE statements against generation job rows with test-like identifiers/workspace IDs. The test source does not demonstrate a hard guard that rejects production database targets.
+The Go DB test setup reads `DATABASE_URL` directly and performs cleanup DELETE statements against generation-job rows with test-like identifiers/workspace IDs. The test source does not demonstrate a hard guard that rejects production database targets.
 
 Required operational gate:
 - Run database integration tests only against ephemeral/Testcontainers or a dedicated disposable test database.
@@ -292,7 +282,7 @@ No tests were run during this audit.
 
 | Priority | Item | Required closure |
 |---|---|---|
-| P0 | Worker lease/fencing and stale-worker protection | Lease expiry, ownership token, compare-and-set SQL, stale worker tests |
+| P0 | Worker lease/fencing and stale-worker protection | Lease expiry, ownership token, compare-and-set SQL, stale-worker tests |
 | P0 | Generation/bundle atomic acceptance | Reservation + job(s) + outbox in one transaction |
 | P0 | Voucher redemption atomicity | Voucher state + receipt + grant/ledger in one transaction |
 | P1 | Worker persistence error handling | No silent success when job/package state writes fail |
