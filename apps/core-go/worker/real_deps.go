@@ -148,15 +148,17 @@ func NewRealWorker(ctx context.Context) (*Worker, error) {
 
 	// GCS Storage
 	var realStorage Storage
+	production := strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production")
 	if gcsClient, err := gcs.NewClient(ctx); err == nil && gcsClient != nil {
 		realStorage = &RealStorage{Client: gcsClient}
-	} else if err != nil {
+	} else if err != nil && production {
 		return nil, fmt.Errorf("initialize object storage: %w", err)
 	}
 
 	// A production worker must never accept jobs without durable artifact storage.
+	// Local/test environments may omit cloud credentials, but production fails closed.
 	// Otherwise ExecuteJob can finish rendering and report success without uploading the PDF.
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production") && realStorage == nil {
+	if production && realStorage == nil {
 		return nil, fmt.Errorf("object storage is required when NODE_ENV=production")
 	}
 
