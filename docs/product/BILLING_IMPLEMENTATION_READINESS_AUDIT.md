@@ -270,7 +270,15 @@ A subsequent read-only inspection of the isolated Neon staging database was perf
 | Public tables | 30 | Read-only catalog query |
 | RLS | 0/30 tables enabled; 0 forced | Confirms F-BILL-015 remains open |
 | Roles | `modulajar_owner` and `modulajar_runtime` exist | Role existence alone is insufficient |
-| Runtime explicit table grants | No rows for `modulajar_runtime` in `information_schema.role_table_grants` | Effective privileges, schema usage, sequence grants, memberships, and app connection must be validated before using this role |
+| Runtime direct ACLs | `aclexplode(pg_class.relacl)` confirms `modulajar_runtime` has SELECT, INSERT, UPDATE, DELETE on all 30 public tables and USAGE/SELECT on `goose_db_version_id_seq` | This is broad direct DML access, including UPDATE/DELETE on append-only `wallet_ledger` and `platform_audit_logs`; not least privilege |
+
+### Critical runtime-role privilege finding
+
+A second read-only catalog query expanded table ACLs directly with `aclexplode(pg_class.relacl)`. It confirms `modulajar_runtime` has direct SELECT, INSERT, UPDATE, and DELETE grants on all 30 public tables, plus USAGE/SELECT on the Goose ledger sequence. This includes destructive UPDATE/DELETE permissions on `wallet_ledger`, `platform_audit_logs`, `payment_events`, `receipts`, and `platform_keys`.
+
+This is a **critical least-privilege and audit-integrity blocker**. It means append-only intent is not enforced by database privileges for the runtime role. The earlier `information_schema.role_table_grants` result did not surface these grants; direct PostgreSQL ACL expansion is the controlling evidence and this addendum supersedes that earlier interpretation.
+
+Do not connect production services using this role in its current state. Do not revoke privileges ad hoc: first produce separate API, worker, and migration privilege matrices, account for every writer, then prepare a reviewed staging-only grant change and negative privilege tests. No privilege changes were made during this audit.
 
 ### Updated gate assessment
 
