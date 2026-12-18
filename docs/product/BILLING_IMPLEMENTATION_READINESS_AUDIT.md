@@ -256,3 +256,29 @@ This is a repository configuration drift finding, not evidence that production c
 This audit does not authorize application code changes, SQL migrations, live provider configuration, data conversion, production deployment, or live payment processing.
 
 The current decision remains **NOT READY FOR BILLING IMPLEMENTATION** until the blocking gates above are closed.
+
+
+## 9. Staging evidence addendum — 2026-12-18
+
+A subsequent read-only inspection of the isolated Neon staging database was performed after the original source-only audit above. This addendum updates staging evidence only; it does not change the implementation authorization decision.
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Staging project | `modulajar-staging` / `cool-base-76323279` | Isolated project; no production data copied |
+| Branch/database | `staging` / `br-divine-morning-bi3uofkg`; database `modulajar` | PostgreSQL 17.12 |
+| Migration ledger | Baseline 0 and versions 1–24 marked applied | SQL was applied transactionally through Neon; Goose CLI parity is not yet proven |
+| Public tables | 30 | Read-only catalog query |
+| RLS | 0/30 tables enabled; 0 forced | Confirms F-BILL-015 remains open |
+| Roles | `modulajar_owner` and `modulajar_runtime` exist | Role existence alone is insufficient |
+| Runtime explicit table grants | No rows for `modulajar_runtime` in `information_schema.role_table_grants` | Effective privileges, schema usage, sequence grants, memberships, and app connection must be validated before using this role |
+
+### Updated gate assessment
+
+- **P0-1B — partially closed for isolated staging:** migration versions 001–024 are present in the compatible ledger and the live catalog reports 30 public tables. Still open: Goose CLI parity, complete schema diff against every migration, and effective runtime-role privilege validation.
+- **P0-1A — open:** exact deployed API/worker SHAs have not been established.
+- **P0-1C — partial:** source writer inventory exists, but external scripts, scheduled tasks, manual operations, and all runtime writers still require confirmation.
+- **P0-2 through P0-5 — open:** wallet serialization, atomic job/outbox acceptance, recoverable payment inbox and amount/currency verification, and worker lease/fencing have not been implemented or proven.
+- **F-BILL-015 — open:** RLS remains disabled on all 30 public tables. Do not enable it ad hoc; first reconcile API, worker, and admin writer paths and tenant-context propagation.
+- **F-BILL-016 — open:** Railway staging configuration has been staged outside this PR, but service deployment, environment variables, runtime connectivity, and deployed SHAs remain unverified.
+
+**Decision remains: NOT READY FOR BILLING IMPLEMENTATION / NOT READY FOR PRODUCTION.** The staging database bootstrap is useful evidence, but it does not authorize billing code changes, RLS migrations, payment activation, or deployment. Continue with evidence reconciliation and review gates before implementation.
