@@ -30,7 +30,7 @@ No tests were executed. All test conclusions below are based on reading test sou
 | `apps/api-ts/src/lib/xendit.ts` | `b5b32d93752ae288f13d8ed964186c7da0cb9d55` | Invoice client and callback token |
 | `apps/core-go/db/db.go` | `60f8115a296f4350853c9318fc3dd997ef8b2337` | Acquire, retry, complete, stuck-job count |
 | `apps/core-go/worker/handler.go` | `ef116dec9c0ceb467b1b349114de27063449a401` | Worker execution outcome handling |
-| `apps/core-go/worker/deps.go` | `<inspected>` | JobStore contract |
+| `apps/core-go/worker/deps.go` | `39b9ef4f606f715c73acc300af9b699635e91df9` | JobStore contract |
 | `apps/core-go/worker/real_deps.go` | `<inspected>` | Real JobStore binding and AI provider setup |
 
 ### 2.2 Migration inventory
