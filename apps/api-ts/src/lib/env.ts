@@ -40,6 +40,13 @@ export function assertProductionEnv(): void {
     if (!process.env.PID_SECRET?.trim()) {
         missing.push('PID_SECRET');
     }
+    if (!process.env.CLERK_SECRET_KEY?.trim()) {
+        missing.push('CLERK_SECRET_KEY');
+    }
+    // Required until the R2 adapter replaces the current GCS storage integration.
+    if (!process.env.GCS_BUCKET?.trim()) {
+        missing.push('GCS_BUCKET');
+    }
     if (missing.length > 0) {
         console.error(`[FATAL] Missing required environment variables in production: ${missing.join(', ')}`);
         process.exit(1);
