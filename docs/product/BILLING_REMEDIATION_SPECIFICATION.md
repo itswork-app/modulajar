@@ -6,7 +6,7 @@
 | Version | 1.0-draft |
 | Status | Engineering review required; not implementation authorization |
 | Owner | Product / Engineering |
-| Related specification | [Monetization & Entitlement Specification](../product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md) |
+| Related specification | [MA-BILL-001 — Monetization & Entitlement Specification](https://github.com/itswork-app/modulajar/blob/docs/product-definition-requirements-baseline/docs/product/MONETIZATION_ENTITLEMENT_SPECIFICATION.md) (separate Draft PR #115; dependency not merged into `main`) |
 | Supersedes | None; identifies legacy contract conflicts requiring controlled updates |
 | Classification | Internal engineering specification |
 
