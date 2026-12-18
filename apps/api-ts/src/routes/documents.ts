@@ -35,15 +35,29 @@ export default async function documentsRoutes(fastify: FastifyInstance) {
                 return reply.code(409).send({ error: 'Document not ready', status: doc.status });
             }
 
-            // 3. Generate URL
-            const bucketName = process.env.GCS_BUCKET;
-            if (!bucketName) {
+            // 3. Resolve the persisted artifact URI. Worker stores canonical gcs://bucket/object
+            // URIs; passing the full URI as an object key would sign the wrong object.
+            const configuredBucket = process.env.GCS_BUCKET?.trim();
+            if (!configuredBucket) {
                 fastify.log.error('GCS_BUCKET not configured');
                 return reply.code(500).send({ error: 'Server configuration error' });
             }
 
+            const artifactUri = typeof doc.gcs_path === 'string' ? doc.gcs_path.trim() : '';
+            const match = /^gcs:\/\/([^/]+)\/(.+)$/.exec(artifactUri);
+            if (!match) {
+                fastify.log.error({ workspace_id: workspaceId, public_id: publicId }, 'Invalid artifact URI');
+                return reply.code(409).send({ error: 'Document artifact is unavailable' });
+            }
+
+            const [, artifactBucket, objectPath] = match;
+            if (artifactBucket !== configuredBucket || objectPath.split('/').some((segment: string) => !segment || segment === '.' || segment === '..')) {
+                fastify.log.error({ workspace_id: workspaceId, public_id: publicId }, 'Artifact URI failed storage boundary validation');
+                return reply.code(409).send({ error: 'Document artifact is unavailable' });
+            }
+
             try {
-                const url = await fastify.storage.generateSignedUrl(bucketName, doc.gcs_path);
+                const url = await fastify.storage.generateSignedUrl(configuredBucket, objectPath);
                 return {
                     download_url: url,
                     expires_in: 600
