@@ -217,7 +217,11 @@ Before implementation, collect:
 | `migrations/022_platform_admin_infrastructure.sql` | `a8d70d58eeae74ea5bf8c874109cea0a39976df3` |
 | `migrations/024_platform_advanced_infrastructure.sql` | `b13b01c48f29b3bb99fd9b0b7546ab70ef4172a2` |
 
-## 10. Explicit non-authorization
+## 10. Staging evidence collection
+
+The read-only procedure for collecting deployed commit SHAs, Goose migration status, and live staging schema metadata is defined in [MA-BILL-006 — Staging Billing Evidence Collection Protocol](./BILLING_STAGING_EVIDENCE_COLLECTION.md). No connection string, credential, or production data should be shared.
+
+## 11. Explicit non-authorization
 
 This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
 
