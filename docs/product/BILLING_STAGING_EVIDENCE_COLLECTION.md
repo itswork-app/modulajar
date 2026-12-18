@@ -225,23 +225,26 @@ P0-1 can be marked **CLOSED** only when:
 Until then, implementation readiness remains **NOT READY**.
 
 
-## 10. Newly provisioned isolated staging project
+## 10. Newly provisioned isolated staging project and migration result
 
-A new Neon project was provisioned for a clean ModulAjar staging environment on 2026-12-18 after the previously named `modulajar` and `itswork-prod` projects were found to have archived production branches.
+A new Neon project was provisioned on 2026-12-18; it is not a branch or clone of production.
 
-Provisioning evidence:
-- Project: `modulajar-staging`
-- Project ID: `cool-base-76323279`
-- Region: `aws-ap-southeast-1`
-- PostgreSQL: 17
-- Default branch: `staging`
-- Branch ID: `br-divine-morning-bi3uofkg`
-- Database: `modulajar`
-- Branch state at verification: `ready`
-- Branch was created as a new project default branch, not forked from an existing production branch.
-- Initial catalog inspection showed only the `public` schema and no application tables.
-- No production data was copied. No application migration was applied in this provisioning step.
+- Project: `modulajar-staging` — `cool-base-76323279`
+- Region: `aws-ap-southeast-1`; PostgreSQL `17.12`
+- Branch: `staging` — `br-divine-morning-bi3uofkg`
+- Database: `modulajar`; branch state: `ready`
+- Migration source: repository `main` at `c0954896310493d247c3b803a916082a91a4b4f7`
 
-This provides an isolated target for the next staging bootstrap step. It does **not** close P0-1: the new environment has no applied migration ledger, no application schema, and no deployed API/worker services or deployed commit SHAs yet.
+The exact Up SQL from migrations 001–024 was replayed in version order, each migration in its own transaction. A Goose-compatible ledger was initialized with version 0 and advanced only after each migration succeeded. Execution used the Neon transactional SQL interface, not the Goose CLI. This distinction is retained as an evidence limitation and must be covered by a Goose CLI/CI parity check.
 
-Before running the repository's migration chain, confirm the exact migration source revision and use the approved staging bootstrap procedure. Never point the application or migration runner at any existing production project.
+Live verification: 30 public base tables; 25 applied ledger entries (0–24); no missing versions; PostgreSQL 17.12. No production data was copied. Workspace, membership, teacher, wallet, receipt, payment event, job, platform key/role/webhook, and voucher tables all contain zero rows. Only the expected static reference/plan/config seeds are present (4/2/4 rows respectively).
+
+Schema security findings: 0 of 30 tables have RLS enabled; no RLS policies or non-internal triggers exist. See F-BILL-015 in MA-BILL-004. The global unique constraint on `generation_jobs.generation_id` remains in addition to the workspace-scoped unique index; confirm intended semantics. Migration 024 also seeds a hidden banner whose text says `Production environment active`.
+
+## 11. Staging service deployment blocker
+
+No API or worker was deployed. Repository deployment inspection shows `cloudbuild.yaml` deploys directly to the production-named Cloud Run services `modulajar-api` and `modulajar-worker` in GCP project `modulajar-487006`, region `asia-southeast1`. The manual GitHub workflows also target those same service names; the worker workflow references the generic `DATABASE_URL` secret. These paths must not be invoked for staging because they can target production services or production credentials.
+
+A safe staging deployment requires separate Cloud Run services (for example `modulajar-api-staging` and `modulajar-worker-staging`), a dedicated staging service identity, staging-only secret bindings including `STAGING_DATABASE_URL` and a distinct `STAGING_PID_SECRET`, and a reviewed workflow/configuration that cannot resolve production service names or secrets. No GCP control-plane connector or authorized staging deployment identity is available in this session, so no deployment was attempted. Do not reuse production service account credentials or the existing production `DATABASE_URL`.
+
+**P0-1 remains OPEN.** Database bootstrap is complete with the evidence caveats above; deployed API/worker SHA, live application smoke tests, and staging billing integration evidence remain outstanding.
