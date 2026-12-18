@@ -201,6 +201,17 @@ Do not provide:
 - Raw production data.
 - Full environment dumps.
 
+
+## 9. Repository CI evidence (not staging evidence)
+
+On 2026-12-18, GitHub Actions run [50240293136](https://github.com/itswork-app/modulajar/actions/runs/50240293136) for commit `a50590f051711339a9ec25c70a3783e62030d6cc` completed with conclusion `success`.
+
+All seven jobs passed: `core-go`, `api-ts`, `migration-test`, `ops-web`, `console-web`, `worker-go`, and `web`.
+
+The CI workflow's PostgreSQL service is ephemeral PostgreSQL 16. The `migration-test` job executes Goose `up`, `down`, and `up` again; `core-go` also migrates its ephemeral database and executes Go tests. This validates the checked-in migration chain in CI, not the staging database's applied migration ledger or live schema.
+
+**P0-1 remains OPEN.** The GitHub connection available for this audit can read repository and Actions metadata, but does not provide Cloud Run control-plane or PostgreSQL staging-session access. No staging database was queried and no deployed service SHA was inferred from source configuration. Continue with sections 3–8 using an approved read-only staging/GCP access path.
+
 ## 8. Exit criteria for P0-1
 
 P0-1 can be marked **CLOSED** only when:
