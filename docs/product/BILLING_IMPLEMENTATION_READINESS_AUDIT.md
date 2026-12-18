@@ -203,7 +203,35 @@ Implementation may start only after:
 
 Production release additionally requires MA-BILL-002 gates, Xendit sandbox evidence, shadow accounting parity, operational runbooks, and explicit release approval.
 
-## 7. Explicit non-authorization
+## 7. Additional repository-wide findings (2026-12-18)
+
+### F-BILL-013 — Platform manual retry can commit without its audit record
+
+**Severity: High / P1**
+
+The platform manual retry route in `apps/api-ts/src/routes/platform.ts` updates a failed job to queued, then performs a separate insert into `platform_audit_logs`. These are separate pool queries, not one transaction. If the audit insert fails after the job update commits, the job is requeued without the corresponding audit record.
+
+The route is nested under the platform guard, so this finding concerns audit atomicity rather than missing route-level platform authorization.
+
+**Required closure:** perform the job state change and audit event insert in one transaction, or use a durable transactional outbox. Add a fault-injection test for audit insert failure.
+
+### F-BILL-014 — Go DB integration test setup does not demonstrate a production-target safety guard
+
+**Severity: High / P1 operational safety**
+
+`apps/core-go/db/db_test.go` reads `DATABASE_URL` and performs cleanup DELETE statements against generation-job rows and test workspace identifiers. The inspected test setup does not demonstrate a hard guard that rejects production database targets before cleanup.
+
+This does not prove the tests were run against production. It is a risk in the test harness if an unsafe connection string is supplied.
+
+**Required closure:** run integration tests only against Testcontainers or a dedicated disposable database; add an explicit environment/connection safety guard before cleanup; prove production-target rejection. Never pass production `DATABASE_URL` to test commands.
+
+### Deployment source clarification
+
+The repository has two Go worker entrypoints, but both `cloudbuild.yaml` and the manual worker deployment workflow build `apps/worker-go/Dockerfile`, which compiles `apps/worker-go/main.go`. The other entrypoint at `apps/core-go/cmd/worker/main.go` must not be assumed to be deployed. Actual Cloud Run image/commit metadata remains unverified.
+
+The expanded writer, deployment, worker, platform retry, and test-isolation evidence is recorded in [MA-BILL-005](./BILLING_WRITER_INVENTORY_SCHEMA_RECONCILIATION.md).
+
+## 8. Explicit non-authorization
 
 This audit does not authorize application code changes, SQL migrations, live provider configuration, data conversion, production deployment, or live payment processing.
 
