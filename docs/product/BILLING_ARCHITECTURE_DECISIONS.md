@@ -6,7 +6,8 @@
 | Version | 1.0-draft |
 | Status | Proposed for Engineering, Security/Ops, and Product review |
 | Date | 2026-12-18 |
-| Related specification | [MA-BILL-002 Billing Remediation Specification](./BILLING_REMEDIATION_SPECIFICATION.md) |\n| Source traceability | [MA-BILL-003 Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) |
+| Related specification | [MA-BILL-002 Billing Remediation Specification](./BILLING_REMEDIATION_SPECIFICATION.md) |
+| Source traceability | [MA-BILL-003 Billing Source-to-Requirement Traceability Matrix](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md) |
 | Scope | Billing transaction safety, asynchronous delivery, payment callbacks, usage settlement, provider cost evidence |
 
 ## 1. Decision summary
@@ -26,7 +27,11 @@ No ADR is accepted until the required reviewers approve it and the implementatio
 
 ---
 
-## 2. Source baseline dependency\n\nThe current code/schema evidence and open implementation gaps are tracked in [MA-BILL-003](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md). The ADRs must be reconciled against its source inventory and revalidated at the pinned implementation commit before coding.\n\n## 12. ADR-BILL-001 — Workspace billing serialization
+## 2. Source baseline dependency
+
+The current code/schema evidence and open implementation gaps are tracked in [MA-BILL-003](./BILLING_SOURCE_REQUIREMENT_TRACEABILITY.md). The ADRs must be reconciled against its source inventory and revalidated at the pinned implementation commit before coding.
+
+## 3. ADR-BILL-001 — Workspace billing serialization
 
 ### Context
 
@@ -79,7 +84,7 @@ The account row is a mutex/serialization anchor, not a mutable source of financi
 
 ---
 
-## 3. ADR-BILL-002 — Transactional outbox for job dispatch
+## 4. ADR-BILL-002 — Transactional outbox for job dispatch
 
 ### Context
 
@@ -118,7 +123,7 @@ Fault injection after every DB write and after queue publish proves the job/rese
 
 ---
 
-## 4. ADR-BILL-003 — Durable webhook inbox and payment verification
+## 5. ADR-BILL-003 — Durable webhook inbox and payment verification
 
 ### Context
 
@@ -174,7 +179,7 @@ Test duplicate callbacks, callback crash after persistence, crash during fulfill
 
 ---
 
-## 5. ADR-BILL-004 — Usage reservation, allocation, and settlement
+## 6. ADR-BILL-004 — Usage reservation, allocation, and settlement
 
 ### Context
 
@@ -217,7 +222,7 @@ Prove no overspend under concurrency, exact-once settlement/release, partial usa
 
 ---
 
-## 6. ADR-BILL-005 — AI provider attempt and cost evidence
+## 7. ADR-BILL-005 — AI provider attempt and cost evidence
 
 ### Context
 
@@ -258,7 +263,7 @@ Fallback and retry tests prove that every provider attempt is represented once; 
 
 ---
 
-## 7. ADR-BILL-006 — Worker lease and fencing
+## 8. ADR-BILL-006 — Worker lease and fencing
 
 ### Context
 
@@ -284,7 +289,7 @@ A stale worker attempting to complete, fail, retry, write artifacts, or settle a
 
 ---
 
-## 8. Cross-cutting invariants
+## 9. Cross-cutting invariants
 
 The implementation MUST continuously preserve these invariants:
 
@@ -301,7 +306,7 @@ The implementation MUST continuously preserve these invariants:
 11. Historical costs and usage settlements remain reproducible from versioned policies.
 12. All operations are tenant/workspace scoped and auditable.
 
-## 9. Implementation dependency order
+## 10. Implementation dependency order
 
 | Sequence | Work package | Depends on | Exit evidence |
 |---|---|---|---|
@@ -317,7 +322,7 @@ The implementation MUST continuously preserve these invariants:
 
 The dependency graph is not permission to begin production rollout. Product and compliance decisions may block individual work packages.
 
-## 10. Required review and open decisions
+## 11. Required review and open decisions
 
 | Reviewer / owner | Required review |
 |---|---|
@@ -338,7 +343,7 @@ The dependency graph is not permission to begin production rollout. Product and 
 | ADR-BILL-005 | Review | Pending | Review | Review |
 | ADR-BILL-006 | N/A | Pending | Pending | N/A |
 
-## 11. Explicit non-authorization
+## 12. Explicit non-authorization
 
 This document does not authorize:
 - Application code changes.
