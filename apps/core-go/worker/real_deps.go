@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"modulajar/apps/core-go/adapters/ai"
 	"modulajar/apps/core-go/db"
@@ -149,6 +150,14 @@ func NewRealWorker(ctx context.Context) (*Worker, error) {
 	var realStorage Storage
 	if gcsClient, err := gcs.NewClient(ctx); err == nil && gcsClient != nil {
 		realStorage = &RealStorage{Client: gcsClient}
+	} else if err != nil {
+		return nil, fmt.Errorf("initialize object storage: %w", err)
+	}
+
+	// A production worker must never accept jobs without durable artifact storage.
+	// Otherwise ExecuteJob can finish rendering and report success without uploading the PDF.
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production") && realStorage == nil {
+		return nil, fmt.Errorf("object storage is required when NODE_ENV=production")
 	}
 
 	deps := WorkerDeps{
