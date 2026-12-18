@@ -240,6 +240,17 @@ A live catalog inspection of the newly provisioned isolated staging database aft
 
 **Required closure:** document and approve the intended tenant isolation model; use a least-privilege runtime database role; implement and test RLS policies or document an explicitly accepted compensating-control design; include negative cross-tenant tests for reads and writes. Do not enable RLS ad hoc before verifying every application writer and worker path.
 
+
+### F-BILL-016 — Checked-in backend deployment configuration conflicts with the approved Railway target
+
+**Severity: High / P1 deployment governance and environment isolation**
+
+The approved deployment direction is Railway for the API and worker, with Vercel for frontend applications and Neon PostgreSQL as the database system of record. However, the inspected `main` branch still documents and configures backend deployment through Google Cloud Build/Cloud Run: `cloudbuild.yaml`, `docs/deployment/CLOUD_BUILD.md`, and manual workflows `deploy-api-ts.yaml` / `deploy-worker-go.yaml`. Those workflows explicitly target production-named Cloud Run services and consume GCP credentials/secrets. No Railway project/service configuration or Railway deployment workflow was found in the inspected repository tree.
+
+This is a repository configuration drift finding, not evidence that production currently runs on GCP or Railway. No deployment was triggered and no Railway service state was inspected.
+
+**Required closure:** reconcile the checked-in deployment documentation and workflows with the approved Railway/Vercel/Neon topology; identify the Railway project, API service, worker service, environments, domains, health checks, and service-specific secrets; prove staging and production isolation; pin deployed commit/image SHAs. Disable or remove obsolete GCP deployment paths only through a reviewed change after confirming they are not used by any live environment.
+
 ## 8. Explicit non-authorization
 
 This audit does not authorize application code changes, SQL migrations, live provider configuration, data conversion, production deployment, or live payment processing.
