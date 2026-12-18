@@ -319,3 +319,21 @@ The read-only procedure for collecting deployed commit SHAs, Goose migration sta
 This document authorizes no code changes, schema migrations, data repair, provider configuration, secrets changes, or deployment. It is an audit and design input only.
 
 **Readiness remains NOT READY** until MA-BILL-004 gates and the P0 closures in this document are evidenced.
+
+
+## 13. Live isolated staging schema verification (2026-12-18)
+
+Target: Neon project `modulajar-staging` (`cool-base-76323279`), branch `staging` (`br-divine-morning-bi3uofkg`), database `modulajar`, PostgreSQL `17.12`.
+
+Migration source is pinned to repository `main` commit `c0954896310493d247c3b803a916082a91a4b4f7`. The exact Up SQL from all 24 numbered migration files was replayed in order, one database transaction per migration, with a Goose-compatible `goose_db_version` ledger initialized at version 0 and each successful version recorded in the same transaction. This was executed through the Neon transactional SQL interface, **not** by invoking the Goose CLI; it is not a substitute for a future CI/CLI parity check.
+
+Verified results:
+- 30 public base tables; no missing migration versions 1–24.
+- Goose ledger contains 25 applied rows: baseline 0 plus 1–24.
+- 0 non-internal triggers; 0 public tables with RLS enabled; 0 RLS policies found.
+- Business data tables remain empty: workspaces, workspace_members, teachers, wallet_ledger, receipts, payment_events, generation_jobs, platform_keys, platform_roles, platform_webhooks, voucher_codes all contain 0 rows.
+- Expected static seeds: 4 `schools_reference`, 2 `pricing_plans`, 4 `platform_config` rows.
+- Schema inspection confirms expected wallet ledger constraints and indexes. It also reveals `generation_jobs_idempotency_key_key` (global UNIQUE on `generation_id`) remains alongside `uniq_generation_workspace`; migration 004 drops the named non-unique index but does not remove the inline UNIQUE constraint created in migration 001. Confirm whether global uniqueness is intended before treating the workspace-scoped index as the sole idempotency boundary.
+- Migration 024 seeds a hidden `global_banner` with text `Production environment active`; `visible=false`, but the staging copy should be reviewed before enabling that banner.
+
+No production rows were copied and no runtime services have connected to this database.
