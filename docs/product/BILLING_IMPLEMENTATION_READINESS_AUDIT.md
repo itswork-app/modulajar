@@ -290,3 +290,33 @@ Do not connect production services using this role in its current state. Do not 
 - **F-BILL-016 — open:** Railway staging configuration has been staged outside this PR, but service deployment, environment variables, runtime connectivity, and deployed SHAs remain unverified.
 
 **Decision remains: NOT READY FOR BILLING IMPLEMENTATION / NOT READY FOR PRODUCTION.** The staging database bootstrap is useful evidence, but it does not authorize billing code changes, RLS migrations, payment activation, or deployment. Continue with evidence reconciliation and review gates before implementation.
+
+
+## 10. Source-level billing and worker re-audit — 2026-12-18
+
+This source review was performed against `main` at baseline commit `c0954896310493d247c3b803a916082a91a4b4f7`. It is a static source inspection, not a runtime exploit test. It supplements the staging ACL evidence above and does not authorize billing implementation or activation.
+
+### Critical findings confirmed in the current source
+
+| Finding | Evidence | Risk / required closure |
+|---|---|---|
+| Wallet debit is not concurrency-serialized | `apps/api-ts/src/lib/wallet.ts`: `debit()` computes SUM(balance) in a CTE and inserts if sufficient, but takes no workspace-scoped lock or serializable transaction. Concurrent debits with different reference IDs can both observe the same balance. | P0 overspend / negative effective balance. Add a proven per-workspace serialization strategy and concurrent race tests. |
+| Generic payment callback does not verify paid amount/currency | `apps/api-ts/src/routes/billing.ts`: callback resolves receipt by external reference and credits `receipt.amount`; `paid_amount` is typed but not compared. No currency check is performed in this flow. | P0 unauthorized/mismatched payment credit. Verify provider-authoritative amount, currency, invoice/payment identity, and final state against immutable intent data before credit. |
+| Generic callback inbox is not recoverable | The callback inserts `payment_events(status='processing')` before business processing. Duplicate provider event IDs return `idempotent_replay` without checking or resuming an earlier `processing`/failed event. Subsequent business writes are not one transaction. | P0 a crash or transient DB error can strand an event permanently and/or leave receipt, ledger, and event status inconsistent. Implement transactional inbox claim plus retryable processing state and reconciliation. |
+| Generic callback logs signature material | Invalid-signature branch logs both `signature` and `computedSignature`. | High secret-derived authentication material disclosure in logs. Remove both values from logs; retain only a safe failure reason/correlation ID. |
+| Xendit invoice creation is not durably paired with the receipt | `topup-intent` calls Xendit before inserting the local receipt. A local insert failure can leave a live payable invoice with no durable local intent. | High orphaned payment / reconciliation risk. Persist an immutable intent first, use provider idempotency, then attach provider invoice identity with recoverable state transitions. |
+| Xendit webhook does not compare provider amount/currency/invoice identity to the stored intent | `/webhooks/xendit` validates callback token and status, then resolves by `external_id`; it does not compare provider amount or currency with the original intent. | P0 payment integrity. Verify the authoritative provider object and exact amount/currency/invoice ID before settlement. |
+| Xendit webhook replay and settlement are race-prone | The event row is inserted before processing; duplicate IDs return immediately even if prior state is still `processing`. Receipt status is read before the transaction, and the transaction updates by receipt ID without a pending-state compare-and-set. Ledger idempotency uses provider event ID rather than the stable receipt ID. | P0 duplicate-credit / stuck-inbox risk under concurrent distinct events or crashes. Use a stable receipt-level ledger reference, atomic receipt claim, and recoverable event processing in one transaction. |
+| Xendit intent stores credits in `receipts.amount`, not the payable IDR amount | Top-up intent sends `amount_idr` to Xendit but inserts `tier.credits` into `receipts.amount`; the webhook later credits that column. The payable amount is not durably stored in the shown receipt write. | High accounting and reconciliation gap. Separate `amount_minor`/currency from granted credit units and persist both immutably. |
+| Subscription upgrade mapping is ambiguous | Upgrade receipt stores `plan.base_credits`; webhook later selects a plan by `base_credits` with `LIMIT 1`, rather than persisting the exact intended `plan_id` in the payment intent. | High risk of activating the wrong plan when credit quantities overlap/change. Persist exact plan and policy version on the intent. |
+| Worker completion/failure is not fenced and persistence errors are ignored | `apps/core-go/db/db.go` validates status in a separate SELECT before unconditional UPDATE; no lease owner/token or fencing generation is checked. `apps/core-go/worker/handler.go` ignores errors from MarkJobDone, MarkJobFailed, and package status updates. | P0 stale-worker overwrite and false-success risk. Add lease expiry, heartbeat, fencing token, compare-and-set transitions, and fail closed on persistence errors. |
+
+### Updated source-level gate decision
+
+- **P0-2 wallet serialization: OPEN / confirmed source defect.**
+- **P0-4 payment verification and recoverable inbox: OPEN / confirmed source defects.**
+- **P0-5 worker lease/fencing and persistence correctness: OPEN / confirmed source defects.**
+- **Append-only ledger/audit enforcement: OPEN**, because the staging runtime role has broad UPDATE/DELETE grants despite source-level append-only intent.
+- **Billing readiness: NOT READY.** These findings must be remediated in reviewed, isolated changes with targeted concurrency, fault-injection, webhook replay, amount/currency mismatch, and stale-worker tests before any live payment activation.
+
+The CI runs for PR #116 and PR #117 completed with all seven jobs successful on their respective tested heads. CI success does not close any of the runtime correctness or security findings above. Neither PR has been merged and no deployment or live payment action was performed.
